@@ -46,6 +46,10 @@ class TestPipelineApi(unittest.TestCase):
         self.assertEqual(res.status_code, 400)
         self.assertIn("Unsupported file format", res.json()["detail"])
 
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Whisper/LLM pipeline test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_04_process_media_path(self):
         """Verifies full end-to-end processing via the SSE pipeline endpoint."""
         if not os.path.exists(self.sample_media):
@@ -61,6 +65,10 @@ class TestPipelineApi(unittest.TestCase):
         self.assertIn("event: pipeline_completed", res.text)
         self.assertIn('"translation"', res.text)
 
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Whisper/LLM pipeline test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_05_upload_valid_video_file(self):
         """Verifies multipart file upload processing and temp file cleanup."""
         if not os.path.exists(self.sample_media):

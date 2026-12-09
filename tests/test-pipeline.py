@@ -225,6 +225,10 @@ class TestRakushuPipeline(unittest.TestCase):
         self.assertNotIn("津", [c["term"] for c in candidates["t2"]])
         self.assertEqual([c["meaning"] for c in candidates["t2"]], ["đếm chung"])
 
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Ollama LLM test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_04_sentence_level_translation(self):
         """Validates sentence translation with local context and token meanings."""
         llm_svc = LlmEnrichmentService()
@@ -886,6 +890,10 @@ class TestRakushuPipeline(unittest.TestCase):
         self.assertIn("Câu 7 về chủ đề riêng.", captured["prompt"])
         self.assertNotIn("Câu 1 về chủ đề riêng.", captured["prompt"])
         self.assertIn("Câu cần dịch", captured["prompt"])
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Whisper/Ollama E2E test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_13_end_to_end_pipeline(self):
         """Runs full end-to-end pipeline and checks sentence-level result objects."""
         media_file = "samples/japanese_podcast_10s.mp4"
