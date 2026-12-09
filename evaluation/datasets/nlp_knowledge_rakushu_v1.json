@@ -1,0 +1,2268 @@
+{
+  "dataset_id": "nlp_knowledge_rakushu_v1",
+  "version": "1.0.0",
+  "source": "Rakushu Engine task-specific Japanese corpus cross-checked against data/jmdict_1000_staging.db",
+  "license": "Internal project evaluation corpus (provisional)",
+  "annotation_methodology": "ai_provisional_with_db_cross_check",
+  "human_reviewed": false,
+  "known_limitations": [
+    "Gold knowledge spans and OOV labels are AI-authored provisional annotations pending human linguistic review.",
+    "Rakushu grammar table currently holds 1,410 patterns with Chinese/Japanese explanations while phrases hold Vietnamese meanings and compound_words hold English glosses.",
+    "Matcher operates on exact token-span surface concatenation, so inflected grammar/phrases/compounds are expected failure modes."
+  ],
+  "splits": {
+    "dev": [
+      {
+        "sample_id": "rakushu_nlp_001",
+        "split_key": "sent:今日は晴れです。",
+        "category": "simple",
+        "text": "今日は晴れです。",
+        "sentences": [
+          "今日は晴れです。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "今日",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "晴れ",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          }
+        ],
+        "notes": "Basic copula sentence",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_002",
+        "split_key": "sent:猫が庭で寝ています。",
+        "category": "simple",
+        "text": "猫が庭で寝ています。",
+        "sentences": [
+          "猫が庭で寝ています。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "猫",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "庭",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          },
+          {
+            "surface": "寝て",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          }
+        ],
+        "notes": "Simple verb te-iru",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_003",
+        "split_key": "sent:皆さん、こんにちは。今日は暑いですね。",
+        "category": "conversational",
+        "text": "皆さん、こんにちは。今日は暑いですね。",
+        "sentences": [
+          "皆さん、こんにちは。",
+          "今日は暑いですね。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "皆さん",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "こんにちは",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 9
+          },
+          {
+            "surface": "今日",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 12
+          },
+          {
+            "surface": "暑い",
+            "unit_type": "WORD",
+            "start": 13,
+            "end": 15
+          }
+        ],
+        "notes": "Greeting split + conversational sentence",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_004",
+        "split_key": "sent:明日、東京へ参ります。",
+        "category": "polite",
+        "text": "明日、東京へ参ります。",
+        "sentences": [
+          "明日、東京へ参ります。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "明日",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "東京",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "参ります",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 10
+          }
+        ],
+        "notes": "Humble polite verb + proper noun",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_005",
+        "split_key": "sent:昨日、友達に手紙を書きました。",
+        "category": "verb_conjugation",
+        "text": "昨日、友達に手紙を書きました。",
+        "sentences": [
+          "昨日、友達に手紙を書きました。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "昨日",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "友達",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "手紙",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "書き",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          }
+        ],
+        "notes": "Past masu verb conjugation",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_006",
+        "split_key": "sent:この部屋はあまり広くなかったです。",
+        "category": "adj_conjugation",
+        "text": "この部屋はあまり広くなかったです。",
+        "sentences": [
+          "この部屋はあまり広くなかったです。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "部屋",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "あまり",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 8
+          },
+          {
+            "surface": "広く",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          }
+        ],
+        "notes": "Negative past i-adjective",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_007",
+        "split_key": "sent:空を仰ぎ見る。",
+        "category": "compound_word",
+        "text": "空を仰ぎ見る。",
+        "sentences": [
+          "空を仰ぎ見る。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "空",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "仰ぎ見る",
+            "unit_type": "COMPOUND_WORD",
+            "start": 2,
+            "end": 6
+          }
+        ],
+        "notes": "Base-form compound verb",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_008",
+        "split_key": "sent:彼は空を仰ぎ見た。",
+        "category": "compound_word",
+        "text": "彼は空を仰ぎ見た。",
+        "sentences": [
+          "彼は空を仰ぎ見た。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "彼",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "空",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          },
+          {
+            "surface": "仰ぎ見た",
+            "unit_type": "COMPOUND_WORD",
+            "start": 4,
+            "end": 8
+          }
+        ],
+        "notes": "Inflected past compound verb challenge",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_009",
+        "split_key": "sent:雨が降るかもしれない。",
+        "category": "grammar_pattern",
+        "text": "雨が降るかもしれない。",
+        "sentences": [
+          "雨が降るかもしれない。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "雨",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "降る",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "かもしれない",
+            "unit_type": "GRAMMAR",
+            "start": 4,
+            "end": 10
+          }
+        ],
+        "notes": "Grammar vs phrase priority overlap",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_010",
+        "split_key": "sent:ここで諦めるわけにはいかない。",
+        "category": "grammar_pattern",
+        "text": "ここで諦めるわけにはいかない。",
+        "sentences": [
+          "ここで諦めるわけにはいかない。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "ここ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "諦める",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 6
+          },
+          {
+            "surface": "わけにはいかない",
+            "unit_type": "GRAMMAR",
+            "start": 6,
+            "end": 14
+          }
+        ],
+        "notes": "Multi-token grammar pattern",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_011",
+        "split_key": "sent:時間はあっという間に過ぎた。",
+        "category": "multi_token_phrase",
+        "text": "時間はあっという間に過ぎた。",
+        "sentences": [
+          "時間はあっという間に過ぎた。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "時間",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "あっという間に",
+            "unit_type": "PHRASE",
+            "start": 3,
+            "end": 10
+          },
+          {
+            "surface": "過ぎ",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 12
+          }
+        ],
+        "notes": "Multi-token idiomatic phrase",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_012",
+        "split_key": "sent:二人は阿吽の呼吸で仕事を進めた。",
+        "category": "multi_token_phrase",
+        "text": "二人は阿吽の呼吸で仕事を進めた。",
+        "sentences": [
+          "二人は阿吽の呼吸で仕事を進めた。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "二人",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "阿吽の呼吸",
+            "unit_type": "PHRASE",
+            "start": 3,
+            "end": 8
+          },
+          {
+            "surface": "仕事",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          },
+          {
+            "surface": "進め",
+            "unit_type": "WORD",
+            "start": 12,
+            "end": 14
+          }
+        ],
+        "notes": "Equal-length Phrase vs CompoundWord priority",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_013",
+        "split_key": "sent:自然を大切にする。",
+        "category": "ambiguous_expression",
+        "text": "自然を大切にする。",
+        "sentences": [
+          "自然を大切にする。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "自然",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "大切",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          }
+        ],
+        "notes": "Reading/sense ambiguity",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_014",
+        "split_key": "sent:カフェでコーヒーを飲みます。",
+        "category": "katakana_loanword",
+        "text": "カフェでコーヒーを飲みます。",
+        "sentences": [
+          "カフェでコーヒーを飲みます。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "カフェ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "コーヒー",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 8
+          },
+          {
+            "surface": "飲み",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          }
+        ],
+        "notes": "Common katakana nouns",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_015",
+        "split_key": "sent:大阪から京都まで電車で行く。",
+        "category": "proper_noun",
+        "text": "大阪から京都まで電車で行く。",
+        "sentences": [
+          "大阪から京都まで電車で行く。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "大阪",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "京都",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          },
+          {
+            "surface": "電車",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          },
+          {
+            "surface": "行く",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 13
+          }
+        ],
+        "notes": "Japanese city proper nouns",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_016",
+        "split_key": "sent:最近の若者はよく推し活をする。",
+        "category": "oov",
+        "text": "最近の若者はよく推し活をする。",
+        "sentences": [
+          "最近の若者はよく推し活をする。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "最近",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "若者",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "よく",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "推し活",
+            "unit_type": "OOV",
+            "start": 8,
+            "end": 11
+          }
+        ],
+        "notes": "Modern slang OOV noun",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_017",
+        "split_key": "sent:休日は家でチルするつもりだ。",
+        "category": "oov",
+        "text": "休日は家でチルするつもりだ。",
+        "sentences": [
+          "休日は家でチルするつもりだ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "休日",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "家",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 4
+          },
+          {
+            "surface": "チル",
+            "unit_type": "OOV",
+            "start": 5,
+            "end": 7
+          }
+        ],
+        "notes": "Katakana slang verb OOV",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_018",
+        "split_key": "sent:それ、めっちゃうまいじゃん。",
+        "category": "informal",
+        "text": "それ、めっちゃうまいじゃん。",
+        "sentences": [
+          "それ、めっちゃうまいじゃん。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "それ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "めっちゃ",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 7
+          },
+          {
+            "surface": "うまい",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 10
+          }
+        ],
+        "notes": "Casual spoken Kansai/youth expression",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_019",
+        "split_key": "sent:もう昼ご飯を食べましたか。はい、さっき食べました。",
+        "category": "omitted_subject",
+        "text": "もう昼ご飯を食べましたか。はい、さっき食べました。",
+        "sentences": [
+          "もう昼ご飯を食べましたか。",
+          "はい、さっき食べました。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "もう",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "昼ご飯",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 5
+          },
+          {
+            "surface": "食べ",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "はい",
+            "unit_type": "WORD",
+            "start": 13,
+            "end": 15
+          },
+          {
+            "surface": "さっき",
+            "unit_type": "WORD",
+            "start": 16,
+            "end": 19
+          },
+          {
+            "surface": "食べ",
+            "unit_type": "WORD",
+            "start": 19,
+            "end": 21
+          }
+        ],
+        "notes": "Pro-drop omitted subject + repeated verb",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_020",
+        "split_key": "sent:努力したおかげで合格できた。",
+        "category": "grammar_pattern",
+        "text": "努力したおかげで合格できた。",
+        "sentences": [
+          "努力したおかげで合格できた。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "努力",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "おかげで",
+            "unit_type": "GRAMMAR",
+            "start": 4,
+            "end": 8
+          },
+          {
+            "surface": "合格",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          },
+          {
+            "surface": "でき",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 12
+          }
+        ],
+        "notes": "Grammar + suru verb",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      }
+    ],
+    "regression": [
+      {
+        "sample_id": "rakushu_nlp_021",
+        "split_key": "sent:映画を見るし、友達の顔も見る。",
+        "category": "ambiguous_expression",
+        "text": "映画を見るし、友達の顔も見る。",
+        "sentences": [
+          "映画を見るし、友達の顔も見る。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "映画",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "見る",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "友達",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          },
+          {
+            "surface": "顔",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 11
+          },
+          {
+            "surface": "見る",
+            "unit_type": "WORD",
+            "start": 12,
+            "end": 14
+          }
+        ],
+        "notes": "Repeated surface occurrence in single sentence",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_022",
+        "split_key": "sent:約束を破るわけにはいきませんでした。",
+        "category": "grammar_pattern",
+        "text": "約束を破るわけにはいきませんでした。",
+        "sentences": [
+          "約束を破るわけにはいきませんでした。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "約束",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "破る",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "わけにはいきませんでした",
+            "unit_type": "GRAMMAR",
+            "start": 5,
+            "end": 17
+          }
+        ],
+        "notes": "Polite negative past inflected grammar challenge",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_023",
+        "split_key": "sent:いつもお世話になっております。",
+        "category": "multi_token_phrase",
+        "text": "いつもお世話になっております。",
+        "sentences": [
+          "いつもお世話になっております。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "いつも",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "世話になっております",
+            "unit_type": "PHRASE",
+            "start": 4,
+            "end": 14
+          }
+        ],
+        "notes": "Conjugated honorific phrase challenge",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_024",
+        "split_key": "sent:窓を開け放した。",
+        "category": "compound_word",
+        "text": "窓を開け放した。",
+        "sentences": [
+          "窓を開け放した。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "窓",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "開け放し",
+            "unit_type": "COMPOUND_WORD",
+            "start": 2,
+            "end": 6
+          }
+        ],
+        "notes": "Inflected compound verb challenge",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_025",
+        "split_key": "sent:その配信はガチ恋勢が多い。",
+        "category": "oov",
+        "text": "その配信はガチ恋勢が多い。",
+        "sentences": [
+          "その配信はガチ恋勢が多い。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "配信",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "ガチ恋勢",
+            "unit_type": "OOV",
+            "start": 5,
+            "end": 9
+          },
+          {
+            "surface": "多い",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 12
+          }
+        ],
+        "notes": "Compound internet slang OOV",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_026",
+        "split_key": "sent:ポッドキャストで日本語を学ぶ。",
+        "category": "katakana_loanword",
+        "text": "ポッドキャストで日本語を学ぶ。",
+        "sentences": [
+          "ポッドキャストで日本語を学ぶ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "ポッドキャスト",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 7
+          },
+          {
+            "surface": "日本語",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 11
+          },
+          {
+            "surface": "学ぶ",
+            "unit_type": "WORD",
+            "start": 12,
+            "end": 14
+          }
+        ],
+        "notes": "Loanword previously excluded by runtime env",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_027",
+        "split_key": "sent:佐藤さんと田中さんは新宿駅で会った。",
+        "category": "proper_noun",
+        "text": "佐藤さんと田中さんは新宿駅で会った。",
+        "sentences": [
+          "佐藤さんと田中さんは新宿駅で会った。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "佐藤",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "田中",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 7
+          },
+          {
+            "surface": "新宿駅",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 13
+          },
+          {
+            "surface": "会っ",
+            "unit_type": "WORD",
+            "start": 14,
+            "end": 16
+          }
+        ],
+        "notes": "Person + station proper nouns",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_028",
+        "split_key": "sent:古い橋の下を川が流れている。",
+        "category": "ambiguous_expression",
+        "text": "古い橋の下を川が流れている。",
+        "sentences": [
+          "古い橋の下を川が流れている。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "古い",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "橋",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          },
+          {
+            "surface": "下",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 5
+          },
+          {
+            "surface": "川",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 7
+          },
+          {
+            "surface": "流れ",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          }
+        ],
+        "notes": "Homograph noun context",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_029",
+        "split_key": "sent:マジで？それヤバくない？",
+        "category": "informal",
+        "text": "マジで？それヤバくない？",
+        "sentences": [
+          "マジで？",
+          "それヤバくない？"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "マジ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "それ",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          },
+          {
+            "surface": "ヤバく",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 9
+          }
+        ],
+        "notes": "Question-mark multi-sentence casual slang",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_030",
+        "split_key": "sent:まだ決めていません。もう少し考えます。",
+        "category": "omitted_subject",
+        "text": "まだ決めていません。もう少し考えます。",
+        "sentences": [
+          "まだ決めていません。",
+          "もう少し考えます。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "まだ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "決め",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "もう少し",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 14
+          },
+          {
+            "surface": "考え",
+            "unit_type": "WORD",
+            "start": 14,
+            "end": 16
+          }
+        ],
+        "notes": "Multi-sentence omitted subject",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      }
+    ],
+    "held_out": [
+      {
+        "sample_id": "rakushu_nlp_031",
+        "split_key": "sent:図書館で本を借りました。",
+        "category": "simple",
+        "text": "図書館で本を借りました。",
+        "sentences": [
+          "図書館で本を借りました。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "図書館",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "本",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 5
+          },
+          {
+            "surface": "借り",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          }
+        ],
+        "notes": "Library borrowing",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_032",
+        "split_key": "sent:子供たちが公園で遊んでいる。",
+        "category": "simple",
+        "text": "子供たちが公園で遊んでいる。",
+        "sentences": [
+          "子供たちが公園で遊んでいる。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "子供",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "公園",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 7
+          },
+          {
+            "surface": "遊ん",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          }
+        ],
+        "notes": "Plural suffix + te-iru",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_033",
+        "split_key": "sent:おはよう。よく眠れた？",
+        "category": "conversational",
+        "text": "おはよう。よく眠れた？",
+        "sentences": [
+          "おはよう。",
+          "よく眠れた？"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "おはよう",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 4
+          },
+          {
+            "surface": "よく",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 7
+          },
+          {
+            "surface": "眠れ",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          }
+        ],
+        "notes": "Morning greeting + casual question",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_034",
+        "split_key": "sent:すみません、駅はどこですか。",
+        "category": "conversational",
+        "text": "すみません、駅はどこですか。",
+        "sentences": [
+          "すみません、駅はどこですか。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "すみません",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 5
+          },
+          {
+            "surface": "駅",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 7
+          },
+          {
+            "surface": "どこ",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          }
+        ],
+        "notes": "Greeting comma + location question",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_035",
+        "split_key": "sent:先生、お先に失礼します。",
+        "category": "polite",
+        "text": "先生、お先に失礼します。",
+        "sentences": [
+          "先生、お先に失礼します。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "先生",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "お先に失礼します",
+            "unit_type": "PHRASE",
+            "start": 3,
+            "end": 11
+          }
+        ],
+        "notes": "Polite set phrase",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_036",
+        "split_key": "sent:部長はもうお帰りになりました。",
+        "category": "polite",
+        "text": "部長はもうお帰りになりました。",
+        "sentences": [
+          "部長はもうお帰りになりました。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "部長",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "もう",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "お",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 6
+          },
+          {
+            "surface": "帰り",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "なり",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          }
+        ],
+        "notes": "Honorific o-...-ni naru",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_037",
+        "split_key": "sent:食べさせられたくなかった。",
+        "category": "verb_conjugation",
+        "text": "食べさせられたくなかった。",
+        "sentences": [
+          "食べさせられたくなかった。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "食べ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          }
+        ],
+        "notes": "Causative-passive-desiderative-negative-past verb chain",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_038",
+        "split_key": "sent:もし雨が降れば試合は中止になる。",
+        "category": "verb_conjugation",
+        "text": "もし雨が降れば試合は中止になる。",
+        "sentences": [
+          "もし雨が降れば試合は中止になる。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "もし",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "雨",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          },
+          {
+            "surface": "降れ",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          },
+          {
+            "surface": "試合",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          },
+          {
+            "surface": "中止",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 12
+          },
+          {
+            "surface": "なる",
+            "unit_type": "WORD",
+            "start": 13,
+            "end": 15
+          }
+        ],
+        "notes": "Conditional ba-form",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_039",
+        "split_key": "sent:この問題は思ったより難しくなさそうだ。",
+        "category": "adj_conjugation",
+        "text": "この問題は思ったより難しくなさそうだ。",
+        "sentences": [
+          "この問題は思ったより難しくなさそうだ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "問題",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "思っ",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 7
+          },
+          {
+            "surface": "難しく",
+            "unit_type": "WORD",
+            "start": 10,
+            "end": 13
+          }
+        ],
+        "notes": "Adjective stem + sou da",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_040",
+        "split_key": "sent:静かだった町が急に賑やかになった。",
+        "category": "adj_conjugation",
+        "text": "静かだった町が急に賑やかになった。",
+        "sentences": [
+          "静かだった町が急に賑やかになった。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "静か",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "町",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 6
+          },
+          {
+            "surface": "急に",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          },
+          {
+            "surface": "賑やか",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 12
+          },
+          {
+            "surface": "なっ",
+            "unit_type": "WORD",
+            "start": 13,
+            "end": 15
+          }
+        ],
+        "notes": "Past na-adjective + adverb",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_041",
+        "split_key": "sent:見知らぬ男が家に上がり込む。",
+        "category": "compound_word",
+        "text": "見知らぬ男が家に上がり込む。",
+        "sentences": [
+          "見知らぬ男が家に上がり込む。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "見知らぬ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 4
+          },
+          {
+            "surface": "男",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 5
+          },
+          {
+            "surface": "家",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 7
+          },
+          {
+            "surface": "上がり込む",
+            "unit_type": "COMPOUND_WORD",
+            "start": 8,
+            "end": 13
+          }
+        ],
+        "notes": "Base compound verb in compound_words table",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_042",
+        "split_key": "sent:彼は敵に城を明け渡す。",
+        "category": "compound_word",
+        "text": "彼は敵に城を明け渡す。",
+        "sentences": [
+          "彼は敵に城を明け渡す。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "彼",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "敵",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          },
+          {
+            "surface": "城",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 5
+          },
+          {
+            "surface": "明け渡す",
+            "unit_type": "COMPOUND_WORD",
+            "start": 6,
+            "end": 10
+          }
+        ],
+        "notes": "Base compound verb 明け渡す",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_043",
+        "split_key": "sent:子供たちは遊び暮らした。",
+        "category": "compound_word",
+        "text": "子供たちは遊び暮らした。",
+        "sentences": [
+          "子供たちは遊び暮らした。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "子供",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "遊び暮らし",
+            "unit_type": "COMPOUND_WORD",
+            "start": 5,
+            "end": 10
+          }
+        ],
+        "notes": "Inflected compound verb 遊び暮らす",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_044",
+        "split_key": "sent:環境問題に対して関心が高い。",
+        "category": "grammar_pattern",
+        "text": "環境問題に対して関心が高い。",
+        "sentences": [
+          "環境問題に対して関心が高い。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "環境問題",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 4
+          },
+          {
+            "surface": "に対して",
+            "unit_type": "GRAMMAR",
+            "start": 4,
+            "end": 8
+          },
+          {
+            "surface": "関心",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          },
+          {
+            "surface": "高い",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 13
+          }
+        ],
+        "notes": "Compound noun + grammar pattern",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_045",
+        "split_key": "sent:雨にもかかわらず多くの人が集まった。",
+        "category": "grammar_pattern",
+        "text": "雨にもかかわらず多くの人が集まった。",
+        "sentences": [
+          "雨にもかかわらず多くの人が集まった。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "雨",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 1
+          },
+          {
+            "surface": "にもかかわらず",
+            "unit_type": "GRAMMAR",
+            "start": 1,
+            "end": 8
+          },
+          {
+            "surface": "多く",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          },
+          {
+            "surface": "人",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 12
+          },
+          {
+            "surface": "集まっ",
+            "unit_type": "WORD",
+            "start": 13,
+            "end": 16
+          }
+        ],
+        "notes": "N2/N3 grammar vs phrase overlap",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_046",
+        "split_key": "sent:学生にとって辞書は欠かせない。",
+        "category": "grammar_pattern",
+        "text": "学生にとって辞書は欠かせない。",
+        "sentences": [
+          "学生にとって辞書は欠かせない。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "学生",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "にとって",
+            "unit_type": "GRAMMAR",
+            "start": 2,
+            "end": 6
+          },
+          {
+            "surface": "辞書",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "欠かせ",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 12
+          }
+        ],
+        "notes": "Grammar pattern にとって",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_047",
+        "split_key": "sent:健康のために毎日運動するようにする。",
+        "category": "grammar_pattern",
+        "text": "健康のために毎日運動するようにする。",
+        "sentences": [
+          "健康のために毎日運動するようにする。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "健康",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "ため",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 5
+          },
+          {
+            "surface": "毎日",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "運動",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          },
+          {
+            "surface": "ようにする",
+            "unit_type": "GRAMMAR",
+            "start": 12,
+            "end": 17
+          }
+        ],
+        "notes": "Grammar pattern ようにする",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_048",
+        "split_key": "sent:間違いに違いない。",
+        "category": "grammar_pattern",
+        "text": "間違いに違いない。",
+        "sentences": [
+          "間違いに違いない。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "間違い",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "に違いない",
+            "unit_type": "GRAMMAR",
+            "start": 3,
+            "end": 8
+          }
+        ],
+        "notes": "Grammar-only pattern",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_049",
+        "split_key": "sent:どうぞよろしくお願いします。",
+        "category": "multi_token_phrase",
+        "text": "どうぞよろしくお願いします。",
+        "sentences": [
+          "どうぞよろしくお願いします。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "どうぞ",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "よろしくお願いします",
+            "unit_type": "PHRASE",
+            "start": 3,
+            "end": 13
+          }
+        ],
+        "notes": "Polite greeting phrase",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_050",
+        "split_key": "sent:この道具はとても役に立つ。",
+        "category": "multi_token_phrase",
+        "text": "この道具はとても役に立つ。",
+        "sentences": [
+          "この道具はとても役に立つ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "道具",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "とても",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 8
+          },
+          {
+            "surface": "役に立つ",
+            "unit_type": "PHRASE",
+            "start": 8,
+            "end": 12
+          }
+        ],
+        "notes": "Multi-token verbal idiom",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_051",
+        "split_key": "sent:失敗を気にするな。",
+        "category": "multi_token_phrase",
+        "text": "失敗を気にするな。",
+        "sentences": [
+          "失敗を気にするな。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "失敗",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "気にする",
+            "unit_type": "PHRASE",
+            "start": 3,
+            "end": 7
+          }
+        ],
+        "notes": "Phrase with final particle な",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_052",
+        "split_key": "sent:高い山に登って高い弁当を食べた。",
+        "category": "ambiguous_expression",
+        "text": "高い山に登って高い弁当を食べた。",
+        "sentences": [
+          "高い山に登って高い弁当を食べた。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "高い",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "山",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          },
+          {
+            "surface": "登っ",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          },
+          {
+            "surface": "高い",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          },
+          {
+            "surface": "弁当",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          },
+          {
+            "surface": "食べ",
+            "unit_type": "WORD",
+            "start": 12,
+            "end": 14
+          }
+        ],
+        "notes": "Repeated polysemous adjective",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_053",
+        "split_key": "sent:彼女はいつも気を使う。",
+        "category": "ambiguous_expression",
+        "text": "彼女はいつも気を使う。",
+        "sentences": [
+          "彼女はいつも気を使う。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "彼女",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "いつも",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 6
+          },
+          {
+            "surface": "気",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 7
+          },
+          {
+            "surface": "使う",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 10
+          }
+        ],
+        "notes": "Polysemous noun + verb",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_054",
+        "split_key": "sent:スマートフォンでスケジュールを確認する。",
+        "category": "katakana_loanword",
+        "text": "スマートフォンでスケジュールを確認する。",
+        "sentences": [
+          "スマートフォンでスケジュールを確認する。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "スマートフォン",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 7
+          },
+          {
+            "surface": "スケジュール",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 14
+          },
+          {
+            "surface": "確認",
+            "unit_type": "WORD",
+            "start": 15,
+            "end": 17
+          }
+        ],
+        "notes": "Katakana tech nouns",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_055",
+        "split_key": "sent:エンジニアがサーバーを再起動した。",
+        "category": "katakana_loanword",
+        "text": "エンジニアがサーバーを再起動した。",
+        "sentences": [
+          "エンジニアがサーバーを再起動した。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "エンジニア",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 5
+          },
+          {
+            "surface": "サーバー",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 10
+          },
+          {
+            "surface": "再起動",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 14
+          }
+        ],
+        "notes": "IT loanwords + compound Sino-Japanese noun",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_056",
+        "split_key": "sent:山田先生は北海道大学で研究している。",
+        "category": "proper_noun",
+        "text": "山田先生は北海道大学で研究している。",
+        "sentences": [
+          "山田先生は北海道大学で研究している。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "山田",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "先生",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "北海道大学",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 10
+          },
+          {
+            "surface": "研究",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 13
+          }
+        ],
+        "notes": "Person name + university proper noun",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_057",
+        "split_key": "sent:富士山は日本で一番高い山だ。",
+        "category": "proper_noun",
+        "text": "富士山は日本で一番高い山だ。",
+        "sentences": [
+          "富士山は日本で一番高い山だ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "富士山",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "日本",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          },
+          {
+            "surface": "一番",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          },
+          {
+            "surface": "高い",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          },
+          {
+            "surface": "山",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 3
+          }
+        ],
+        "notes": "Landmark + country proper nouns",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_058",
+        "split_key": "sent:この動画、マジでバズり散らかしてる。",
+        "category": "oov",
+        "text": "この動画、マジでバズり散らかしてる。",
+        "sentences": [
+          "この動画、マジでバズり散らかしてる。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "動画",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "マジ",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 7
+          },
+          {
+            "surface": "バズり散らかし",
+            "unit_type": "OOV",
+            "start": 8,
+            "end": 15
+          }
+        ],
+        "notes": "Novel OOV slang compound",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_059",
+        "split_key": "sent:新製品のプロトタイプをデプロイした。",
+        "category": "oov",
+        "text": "新製品のプロトタイプをデプロイした。",
+        "sentences": [
+          "新製品のプロトタイプをデプロイした。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "新製品",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "プロトタイプ",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 10
+          },
+          {
+            "surface": "デプロイ",
+            "unit_type": "OOV",
+            "start": 11,
+            "end": 15
+          }
+        ],
+        "notes": "Tech OOV loanword verb",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_060",
+        "split_key": "sent:週末にヌン活へ行く予定だ。",
+        "category": "oov",
+        "text": "週末にヌン活へ行く予定だ。",
+        "sentences": [
+          "週末にヌン活へ行く予定だ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "週末",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "ヌン活",
+            "unit_type": "OOV",
+            "start": 3,
+            "end": 6
+          },
+          {
+            "surface": "行く",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 9
+          },
+          {
+            "surface": "予定",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          }
+        ],
+        "notes": "Japanese trend slang OOV",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_061",
+        "split_key": "sent:ちょっと待って、今行くからさ。",
+        "category": "informal",
+        "text": "ちょっと待って、今行くからさ。",
+        "sentences": [
+          "ちょっと待って、今行くからさ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "ちょっと",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 4
+          },
+          {
+            "surface": "待っ",
+            "unit_type": "WORD",
+            "start": 4,
+            "end": 6
+          },
+          {
+            "surface": "今",
+            "unit_type": "WORD",
+            "start": 8,
+            "end": 9
+          },
+          {
+            "surface": "行く",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          }
+        ],
+        "notes": "Casual spoken sentence with sentence-final さ",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_062",
+        "split_key": "sent:お腹すいたし、ラーメン食べに行こうぜ。",
+        "category": "informal",
+        "text": "お腹すいたし、ラーメン食べに行こうぜ。",
+        "sentences": [
+          "お腹すいたし、ラーメン食べに行こうぜ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "お腹",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "すい",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "ラーメン",
+            "unit_type": "WORD",
+            "start": 7,
+            "end": 11
+          },
+          {
+            "surface": "食べ",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 13
+          },
+          {
+            "surface": "行こう",
+            "unit_type": "WORD",
+            "start": 14,
+            "end": 17
+          }
+        ],
+        "notes": "Casual volitional + ぜ",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_063",
+        "split_key": "sent:さっき駅で見かけましたよ。急いでいたみたいです。",
+        "category": "omitted_subject",
+        "text": "さっき駅で見かけましたよ。急いでいたみたいです。",
+        "sentences": [
+          "さっき駅で見かけましたよ。",
+          "急いでいたみたいです。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "さっき",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 3
+          },
+          {
+            "surface": "駅",
+            "unit_type": "WORD",
+            "start": 3,
+            "end": 4
+          },
+          {
+            "surface": "見かけ",
+            "unit_type": "WORD",
+            "start": 5,
+            "end": 8
+          },
+          {
+            "surface": "急い",
+            "unit_type": "WORD",
+            "start": 13,
+            "end": 15
+          }
+        ],
+        "notes": "Two-sentence omitted subject & object",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      },
+      {
+        "sample_id": "rakushu_nlp_064",
+        "split_key": "sent:もう帰るの？うん、明日早いんだ。",
+        "category": "omitted_subject",
+        "text": "もう帰るの？うん、明日早いんだ。",
+        "sentences": [
+          "もう帰るの？",
+          "うん、明日早いんだ。"
+        ],
+        "expected_knowledge": [
+          {
+            "surface": "もう",
+            "unit_type": "WORD",
+            "start": 0,
+            "end": 2
+          },
+          {
+            "surface": "帰る",
+            "unit_type": "WORD",
+            "start": 2,
+            "end": 4
+          },
+          {
+            "surface": "うん",
+            "unit_type": "WORD",
+            "start": 6,
+            "end": 8
+          },
+          {
+            "surface": "明日",
+            "unit_type": "WORD",
+            "start": 9,
+            "end": 11
+          },
+          {
+            "surface": "早い",
+            "unit_type": "WORD",
+            "start": 11,
+            "end": 13
+          }
+        ],
+        "notes": "Casual dialogue with omitted pronouns",
+        "annotation_source": "ai_provisional",
+        "human_reviewed": false
+      }
+    ]
+  }
+}
