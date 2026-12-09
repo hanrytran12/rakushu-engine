@@ -11,6 +11,7 @@ from src.utils import create_pipeline_log, close_pipeline_log
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from src.models import SubtitleSegment, DictionaryEntry, MediaSourceType
+from src.pipeline.candidate_resolution_helper import apply_token_meanings, stream_resolve_sentence_candidates
 from src.services import (
     AsrService, NlpService, KnowledgeService, LlmEnrichmentService,
     BunsetsuService, YouTubeService, OovService,
@@ -242,6 +243,7 @@ def stream_pipeline(
                 matched_k = [DictionaryEntry(term=u.surface, reading=u.reading, pos=u.unit_type, meaning=u.meaning) for u in hier_units]
 
                 chunk_item = chunk_results_by_sentence.get(idx)
+                resolution_report = None
                 if chunk_item:
                     s_trans_vi = str(chunk_item.get("translation_vi", "")).strip()
                     raw_token_selections = chunk_item.get("token_selections", [])
@@ -249,8 +251,14 @@ def stream_pipeline(
                         logger.info(
                             f"    [Token Candidate Trace] Sentence #{idx} | candidates={token_candidates}"
                         )
-                    token_meanings = llm_svc.resolve_token_selections(
-                        raw_token_selections, token_candidates, tokens, sentence_number=idx
+                    token_meanings, resolution_report = yield from stream_resolve_sentence_candidates(
+                        llm_svc=llm_svc,
+                        raw_selections=raw_token_selections,
+                        token_candidates=token_candidates,
+                        tokens=tokens,
+                        sentence_text=sent_text,
+                        sentence_number=idx,
+                        heartbeat_runner=execute_with_heartbeat,
                     )
                     if raw_token_selections:
                         logger.info(
@@ -274,18 +282,14 @@ def stream_pipeline(
                         tokens=tokens, matched_knowledge=matched_k, oov_tokens=oov_toks,
                         token_candidates=token_candidates,
                     )
+                    resolution_report = getattr(llm_svc, "last_resolution_report", None)
+                    apply_token_meanings(tokens, token_meanings, resolution_report)
                     if llm_svc.last_sentence_translation_failed:
                         translation_failures.append({
                             "sentence_number": idx,
                             "chunk_number": chunk_no,
                             "text": sent_text,
                         })
-                for tok in tokens:
-                    # Prefer the exact occurrence before the potentially ambiguous surface alias.
-                    if tok.token_id in token_meanings:
-                        tok.context_meaning = token_meanings[tok.token_id]
-                    elif tok.surface in token_meanings:
-                        tok.context_meaning = token_meanings[tok.surface]
 
                 logger.info(
                     f"    [Meaning Propagation Trace] Sentence #{idx} | "

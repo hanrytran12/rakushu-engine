@@ -14,6 +14,7 @@ if sys.stdout.encoding != "utf-8":
         pass
 
 from src.models import SubtitleSegment, SentenceSubtitle, PipelineResult, DictionaryEntry, MediaSourceType
+from src.pipeline.candidate_resolution_helper import apply_token_meanings, resolve_sentence_candidates
 from src.services import (
     AsrService, NlpService, KnowledgeService, LlmEnrichmentService,
     BunsetsuService, YouTubeService, OovService,
@@ -232,6 +233,7 @@ def run_pipeline(media_path: str = "samples/japanese_podcast_10s.mp4") -> Pipeli
 
         # Step C: Consume chunk result; fall back to sentence-level context translation only if needed.
         chunk_item = chunk_results_by_sentence.get(idx)
+        resolution_report = None
         if chunk_item:
             s_trans_vi = str(chunk_item.get("translation_vi", "")).strip()
             raw_token_selections = chunk_item.get("token_selections", [])
@@ -239,8 +241,13 @@ def run_pipeline(media_path: str = "samples/japanese_podcast_10s.mp4") -> Pipeli
                 logger.info(
                     f"   [Token Candidate Trace] Sentence #{idx} | candidates={token_candidates}"
                 )
-            token_meanings = llm_svc.resolve_token_selections(
-                raw_token_selections, token_candidates, tokens, sentence_number=idx
+            token_meanings, resolution_report = resolve_sentence_candidates(
+                llm_svc=llm_svc,
+                raw_selections=raw_token_selections,
+                token_candidates=token_candidates,
+                tokens=tokens,
+                sentence_text=sent_text,
+                sentence_number=idx,
             )
             if raw_token_selections:
                 logger.info(
@@ -263,6 +270,8 @@ def run_pipeline(media_path: str = "samples/japanese_podcast_10s.mp4") -> Pipeli
                 tokens=tokens, matched_knowledge=matched_k, oov_tokens=oov_toks,
                 token_candidates=token_candidates,
             )
+            resolution_report = getattr(llm_svc, "last_resolution_report", None)
+            apply_token_meanings(tokens, token_meanings, resolution_report)
             if llm_svc.last_sentence_translation_failed:
                 translation_failures.append({
                     "sentence_number": idx,
@@ -274,14 +283,7 @@ def run_pipeline(media_path: str = "samples/japanese_podcast_10s.mp4") -> Pipeli
         sent_seg.translation = s_trans_vi
         logger.info(f"   [Sentence Translation (VI)]: \"{s_trans_vi}\"")
 
-        # Step D: Assign Contextual Meanings to Tokens
-        for tok in tokens:
-            # Occurrence-level token_id is authoritative; surface aliases are only
-            # a compatibility fallback and can collide when a surface repeats.
-            if tok.token_id in token_meanings:
-                tok.context_meaning = token_meanings[tok.token_id]
-            elif tok.surface in token_meanings:
-                tok.context_meaning = token_meanings[tok.surface]
+        # Step D: Tokens already populated safely via apply_token_meanings
         all_tokens.extend(tokens)
 
         # Step E: Bunsetsu Grouping with contextual token meanings
@@ -293,10 +295,15 @@ def run_pipeline(media_path: str = "samples/japanese_podcast_10s.mp4") -> Pipeli
         phrases = bunsetsu_svc.group_bunsetsu(sent_seg, tokens, token_meanings)
         all_bunsetsu.extend(phrases)
 
+        cand_resolution_dicts = (
+            [rec.to_dict() for rec in resolution_report.records_by_key.values()]
+            if resolution_report is not None else []
+        )
         sentence_subtitles.append(SentenceSubtitle(
             segment=sent_seg, translation=s_trans_vi, tokens=tokens,
             matched_knowledge=matched_k, knowledge_units=hier_units,
             oov_candidates=enriched_oovs, bunsetsu_phrases=phrases,
+            candidate_resolutions=cand_resolution_dicts,
         ))
         logger.info(f"   [Sentence #{idx} Done] Elapsed: {time.time() - s_t0:.2f}s")
         chunk_sentence_outputs[idx] = s_trans_vi

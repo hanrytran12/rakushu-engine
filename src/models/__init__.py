@@ -26,10 +26,16 @@ CuratorReview = _curator.CuratorReview
 OovStatus = _curator.OovStatus
 CuratorDecision = _curator.CuratorDecision
 
+_cand_res = importlib.import_module(".candidate_resolution", package=__name__)
+CandidateResolutionState = _cand_res.CandidateResolutionState
+TokenResolutionRecord = _cand_res.TokenResolutionRecord
+SentenceResolutionReport = _cand_res.SentenceResolutionReport
+
 __all__ = [
     "SubtitleSegment", "TokenModel", "DictionaryEntry", "DefinitionTag",
     "InflectionRule", "OovCandidate", "BunsetsuPhrase", "SentenceSubtitle",
     "PipelineResult", "MediaInspectionResult", "VideoType", "MediaSourceType",
     "GrammarEntry", "PhraseEntry", "CompoundWordEntry", "MatchedKnowledgeUnit",
     "CuratorReview", "OovStatus", "CuratorDecision",
+    "CandidateResolutionState", "TokenResolutionRecord", "SentenceResolutionReport",
 ]
