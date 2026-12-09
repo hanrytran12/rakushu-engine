@@ -716,7 +716,131 @@ This separation keeps computational language processing independent from the mai
 
 ---
 
-# 11. Repository Structure
+# 11. Candidate Validation, Abstention & Adaptive Recovery
+
+### 11.1 Occurrence-Level Candidate Resolution (`F04`)
+
+Contextual sense selection operates as dictionary-constrained Word Sense Disambiguation (`src/services/candidate_resolver.py`, `src/models/candidate_resolution.py`) across both non-streaming (`src/pipeline/pipeline_runner.py`) and streaming (`src/pipeline/pipeline_streamer.py`) pipelines via `src/pipeline/candidate_resolution_helper.py`:
+
+- **Explicit resolution states**: `VALID`, `INVALID_CANDIDATE`, `NO_SUITABLE_CANDIDATE`, `AMBIGUOUS`, `UNRESOLVED`.
+- **Server-owned validation**: Enforces occurrence `token_key` & `token_id` ownership, candidate-set membership, sentence scope, surface consistency, duplicate rejection, and meaning resolution strictly from the SQLite candidate set (never free-form LLM glosses).
+- **Repeated-surface bleed protection**: `CandidateResolver.build_legacy_meanings` omits the surface alias whenever any occurrence of a surface in the same sentence is non-`VALID` or disagrees in resolved meaning.
+- **Abstention & bounded repair**: Prompts allow explicit `NO_SUITABLE_CANDIDATE`, `AMBIGUOUS`, and `UNRESOLVED` outputs instead of forced guesses. Unresolved or recoverable invalid occurrences trigger at most `LLM_CANDIDATE_REPAIR_MAX_ATTEMPTS=1` targeted repair call while preserving already validated selections and never mutating dictionary tables or existing SSE `sentence_processed` wire payloads.
+
+### 11.2 Adaptive Chunking & Fault Recovery (`F05`)
+
+`LlmEnrichmentService` (`src/services/llm_service.py`) bounds chunk translation with:
+
+- **Pre-inference planner**: `LLM_CHUNK_MAX_SENTENCES=4` and `LLM_CHUNK_PROMPT_PAYLOAD_MAX_CHARS=7000`, with dynamic Ollama context sizing (`LLM_NUM_CTX=4096`, `LLM_LONG_PROMPT_NUM_CTX=8192` above `LLM_LONG_PROMPT_THRESHOLD_CHARS=8000`).
+- **Adaptive recovery bounds**: `LLM_ADAPTIVE_MAX_SPLIT_DEPTH=4` and `LLM_ADAPTIVE_MAX_BATCH_CALLS=16` via `_translate_chunk_adaptive`. Non-collapsed missing sentences continue recovering even after repeated-translation collapse detection, and partial successes are retained without silent replacement by first dictionary senses.
+
+---
+
+# 12. Supported Model Configurations
+
+| Component | Default Configuration | Alternatives / Fallback | Hardware Verified |
+| :--- | :--- | :--- | :--- |
+| **ASR** | `faster-whisper==1.2.1` (`tiny`, CPU `int8`, `beam_size=5`, `vad_filter=True`) | Configurable model size, optional OpenAI Whisper fallback | Windows 11, i5-11400H, ~16 GB RAM (`ctranslate2==4.8.2`) |
+| **Japanese NLP** | `spacy==3.7.5`, `ginza==5.2.0`, `ja-ginza==5.2.0`, `SudachiPy==0.6.11` | `Janome==0.5.0` fallback tokenizer (no dependency parse) | Executed locally |
+| **Local LLM** | Ollama `/api/chat` (`LOCAL_LLM_MODEL=qwen3:4b`, `temperature=0.3`, `think=False`, JSON mode) | Any Ollama-compatible JSON-capable local model | Config frozen; live runtime **not present** on validation host (all live LLM benchmarks reported as `BLOCKED`) |
+
+---
+
+# 13. Evaluation Methodology & Empirical Benchmarks (`v1`)
+
+Benchmarks live under `evaluation/` with provenance-tracked splits (`dev`, `regression`, `held_out`), frozen configuration (`evaluation/configs/frozen_v1.json`), strict denominators (accounting for missing/invalid/abstained cases without silent dropping), and machine-readable outputs under `reports/benchmarks/`.
+
+> **Annotation & Execution Integrity:** Universal Dependencies `nlp_ud_gsd_v1` uses human-reviewed CC BY-SA 4.0 gold annotations (`dev=20`, `held_out=40`). All Rakushu-specific datasets (`nlp_knowledge_rakushu_v1`, `wsd_benchmark_v1`, `translation_reliability_v1`) use AI-provisional labels (`human_reviewed=false`) queued in `reports/validation/human-review-queue.md`. Live LLM configurations and multi-model ASR benchmarks are explicitly marked `BLOCKED` / `DEFERRED` where runtime dependencies are absent.
+
+### 13.1 Tokenization, POS, Lemma, Reading & Dependency Parsing (`F02`, Held-Out `n=40` UD GSD Sentences)
+
+| System / Mode | Token F1 | Aligned POS Acc | End-to-End POS Acc | Aligned Lemma Acc | Exact / Folded Reading Acc | UAS / LAS |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ginza_raw` (SUW) | **0.9625** | **0.9857** | **0.9360** | 0.8288 | 0.8011 / 0.8412 | 0.8571 / 0.8411 |
+| `rakushu_ginza_merged` | 0.8933 | 0.9468 | 0.8103 | 0.8259 | 0.8138 / 0.8491 | N/A |
+| `janome_raw` | 0.9219 | 0.8049 | 0.7315 | **0.8347** | 0.7654 / 0.8000 | N/A (unsupported) |
+| `rakushu_janome_merged` | 0.8186 | 0.8295 | 0.6293 | 0.8133 | **0.8190** / **0.8519** | N/A (unsupported) |
+
+- Sentence segmentation (`NlpService.split_sentences` on `nlp_knowledge_rakushu_v1`): Dev F1 = `1.0000` (`n=20`), Regression F1 = `1.0000` (`n=10`), Held-Out F1 = `0.9600` (`n=34`, precision `0.9474`, recall `0.9730`; failure on greeting-comma split `すみません、駅はどこですか。`).
+
+### 13.2 Hierarchical Knowledge Matching (`F02.3`, Held-Out `n=34`, AI-Provisional Ground Truth)
+
+| Strategy | Untyped Span F1 | Typed Span F1 | Aligned Type Acc | Exact Match Rate | Unmatched Knowledge Rate | Overlap Error Rate |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Hierarchical Matcher** | **0.8606** | **0.8367** | **0.9804** | **0.2647** | **0.1322** | **0.0846** |
+| **Dictionary-Only Baseline** | 0.8259 | 0.8097 | 0.9787 | 0.1176 | 0.1736 | 0.1429 |
+
+### 13.3 Contextual WSD & F04 Candidate Validation
+
+- **WSD Dataset (`wsd_benchmark_v1`, `n=64`, zero dev/held-out lemma overlap `0/29`)**:
+  - Top-5 DB Candidate Coverage on answerable samples: **`1.0000`** (`16/16` dev, `6/6` regression, `32/32` held-out).
+  - **Baseline `A_dictionary_first_sense`**: Overall strict answerable accuracy = `0.5556`, end-to-end accuracy = `0.5000`, missing-sense false acceptance rate = `1.0000` (`0/8` abstentions); Held-Out (`n=36`) strict answerable accuracy = `0.6563`, end-to-end accuracy = `0.5833`.
+  - **Live LLM Ablations (`B`–`E`) & F04.5 Live Comparison**: `BLOCKED` (no local Ollama runtime installed on test host).
+- **F04.5 Deterministic Adversarial Simulation (`n=21` synthetic scenarios, clearly separated from live inference)**:
+  - `accepted_invalid_candidate_rate`: `0.0000` (invariant preserved pre- and post-F04).
+  - `false_acceptance_rate` on missing-sense cases: reduced from `1.0000` (pre-F04) to `0.0000` (post-F04); missing-sense detection F1: `0.0000` -> `1.0000` (`4/4` TP); strict answerable accuracy: `0.5333` -> `0.8000`; bounded repair success rate: `0.7000` (`7/10` attempts, `17.07 ms` avg validator+repair overhead).
+
+### 13.4 Translation Reliability Fault-Injection (`F05`, `10` Deterministic Scenarios, `12` Sentences Each)
+
+> Fault injection verifies control-flow recovery mechanics and **must not** be interpreted as Vietnamese semantic translation quality (`chrF`/`SacreBLEU` remain unmeasured pending human VI reference translations).
+
+| Configuration | Execution Mode | Avg Completion Rate | Total LLM Calls (10 Scenarios) | Notes |
+| :--- | :--- | ---: | ---: | :--- |
+| `B_fixed_chunking` | Deterministic Fault-Injection | `0.4333` | 30 | Fails on missing, duplicate, JSON error, timeout, collapse |
+| `C_fixed_bounded_retry` | Deterministic Fault-Injection | `0.6333` | 39 | Recovers whole-batch invalid JSON & transient timeout |
+| `D_adaptive_recovery` | Deterministic Fault-Injection | **`0.8917`** | 116 | Recovers 7/10 scenarios (`1.0000`), preserves `11/12` on persistent failure, caps outage via `LLM_ADAPTIVE_MAX_BATCH_CALLS` |
+| Live `A`–`D` | Live Ollama | — | — | `BLOCKED` (no local Ollama runtime) |
+
+---
+
+# 14. Runtime Requirements, Configuration & Reproduction
+
+### Prerequisites
+
+- **Python**: `3.11.9` (pinned dependencies in `requirements.txt`)
+- **System binary**: `ffmpeg` on `PATH` for audio extraction (`pydub` / `AsrService`)
+- **Dictionaries**: SQLite databases under `data/` (`jmdict_1000_staging.db`, `dictionary.db`, `ginza_reference.db`)
+- **Live LLM (optional for live endpoints/benchmarks)**: Local Ollama service (`LOCAL_LLM_URL`, default model `qwen3:4b`)
+
+### Setup & Configuration
+
+```bash
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+### Verification & Benchmark Commands
+
+```bash
+# Fast deterministic test suite (excludes live Whisper/Ollama tests via RAKUSHU_RUN_LIVE_TESTS=0)
+python scripts/run_fast_tests.py
+
+# Deterministic offline runtime stages + FastAPI TestClient smoke verification
+python scripts/run_live_smoke_test.py --offline-stages
+
+# Full live 11-stage smoke test (requires local audio sample + running Ollama)
+python scripts/run_live_smoke_test.py --full-live --media samples/japanese_podcast_10s.mp4
+
+# Reproducible v1 benchmarks
+python evaluation/runners/run_nlp_benchmark.py
+python evaluation/runners/run_knowledge_benchmark.py
+python evaluation/runners/run_wsd_benchmark.py --mode offline
+python evaluation/runners/run_candidate_validation.py
+python evaluation/runners/run_translation_reliability.py --mode fault-injection
+```
+
+---
+
+# 15. Known Limitations
+
+- **No local Ollama telemetry yet**: Live LLM ablations (`F03 B–E`), live pre/post F04 deltas, live translation reliability (`F05`), live latency/throughput (`F07`), and `F06` multi-model ASR benchmarks are `BLOCKED` or `DEFERRED`.
+- **AI-provisional internal ground truth**: Only UD `nlp_ud_gsd_v1` has human-reviewed annotations; Rakushu knowledge, WSD, and Vietnamese reference labels await human review in `reports/validation/human-review-queue.md`.
+- **Upstream NLP & dictionary gaps**: Adjacent-NOUN merging lowers UD Short-Unit-Word boundary F1 (`0.9625` -> `0.8933`), surface-only hierarchical matching misses conjugated multi-token grammar/phrases, occasional GiNZA POS tags (e.g., `浅く` -> `VERB`) drop dictionary candidates, and `staging_entries` lacks indexes on `(term, reading)` while still containing occasional untranslated English glosses.
+- **Pipeline path & validation parity**: `pipeline_streamer.py` persists NLP JSON and pushes OOV candidates to `BACKEND_API_URL`, whereas `pipeline_runner.py` returns `PipelineResult` directly without pushing; `LlmOovValidator` is not wired into the automatic post-LLM loop; `BunsetsuService` loads a separate GiNZA model instance.
+
+---
+
+# 16. Repository Structure
 
 ```text
 rakushu-engine/
@@ -726,35 +850,43 @@ rakushu-engine/
 │   ├── pipeline/
 │   ├── services/
 │   └── utils/
+├── evaluation/
+│   ├── configs/
+│   ├── datasets/
+│   ├── metrics/
+│   └── runners/
+├── reports/
+│   ├── benchmarks/
+│   └── validation/
 ├── tests/
 ├── docs/
-├── plans/
 ├── scripts/
 ├── samples/
 ├── data/
+├── .github/workflows/
+├── requirements.txt
+├── .env.example
 └── README.md
 ```
 
-The repository also contains development tooling and workspace-specific engineering resources that are intentionally separated from the runtime processing code.
+The repository also contains development tooling and workspace-specific engineering resources separated from runtime processing code.
 
 ---
 
-# 12. Documentation
+# 17. Documentation
 
-Architecture and engineering documentation is maintained separately from the README.
+Architecture, validation reports, and engineering evidence are maintained under `docs/` and `reports/`:
 
-Key documents include:
-
-- `docs/system-architecture.md`
-- `docs/code-standards.md`
-- `docs/development-roadmap.md`
-- `docs/project-changelog.md`
-
-Implementation plans are maintained under `plans/` following the project's development workflow.
+- `docs/system-architecture.md` — Layered pipeline and responsibility boundaries
+- `docs/code-standards.md` — Coding conventions and modular file guidelines
+- `docs/nlp-llm-validation-report.md` — Full sprint completion matrix (`F01`–`F09`), empirical findings, and merge readiness
+- `docs/engineering-notes.md` — Technical notes linking 26 ASR/NLP/WSD/LLM concepts directly to Rakushu source code
+- `docs/portfolio-evidence.md` — Verified capabilities, negative findings, safe CV claims, and interview defense guide
+- `reports/validation/human-review-queue.md` — Prioritized linguistic annotations awaiting human verification
 
 ---
 
-# 13. Contributors
+# 18. Contributors
 
 | Contributor | Responsibility |
 | --- | --- |
