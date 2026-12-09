@@ -440,21 +440,50 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
         has_missing_content = bool(missing.strip()) if isinstance(missing, str) else bool(missing)
         return review.get("complete") is False or has_missing_content
 
+    def _new_adaptive_budget(self) -> Dict[str, Any]:
+        return {
+            "batch_calls": 0,
+            "max_batch_calls": max(1, int(os.environ.get("LLM_ADAPTIVE_MAX_BATCH_CALLS", "16"))),
+            "max_split_depth": max(0, int(os.environ.get("LLM_ADAPTIVE_MAX_SPLIT_DEPTH", "4"))),
+            "missing_retries": 0,
+            "collapse_retries": 0,
+            "adaptive_splits": 0,
+            "max_split_depth_reached": 0,
+            "budget_exhausted": False,
+        }
+
     def _translate_chunk_adaptive(
         self,
         items: List[Dict[str, Any]],
         depth: int = 0,
+        budget: Optional[Dict[str, Any]] = None,
     ) -> Dict[int, Dict[str, Any]]:
-        """Recovers failed chunk translations by retrying missing items, then splitting."""
+        """Recovers failed chunk translations by retrying missing items, then bounded splitting."""
         if not items:
             return {}
 
-        parsed = self._translate_chunk_batch(items, max_attempts=2)
+        if budget is None:
+            budget = self._new_adaptive_budget()
+        budget["max_split_depth_reached"] = max(budget["max_split_depth_reached"], depth)
+
+        def run_batch(batch_items: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
+            if budget["batch_calls"] >= budget["max_batch_calls"]:
+                budget["budget_exhausted"] = True
+                logger.warning(
+                    f"[Chunk Recovery Budget] Reached max_batch_calls={budget['max_batch_calls']}; "
+                    "stopping further recovery calls for this chunk."
+                )
+                return {}
+            budget["batch_calls"] += 1
+            return self._translate_chunk_batch(batch_items, max_attempts=2)
+
+        parsed = run_batch(items)
+        collapse_rejected = set()
 
         # Semantic guard: non-empty output is not enough when unrelated source
         # sentences all receive the same translation. Retry suspect outputs one by
-        # one; unresolved items remain missing so the pipeline can use its existing
-        # sentence-level fallback rather than publishing a known-collapsed batch.
+        # one; unresolved items stay out of parsed while still allowing non-collapse
+        # missing sentences in the same batch to recover.
         collapse_groups = self._find_translation_collapse_groups(items, parsed)
         if collapse_groups:
             suspect_numbers = sorted({
@@ -473,9 +502,13 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
                 previous_translation = self._normalize_translation(
                     previous.get("translation_vi", "")
                 )
-                recovered = self._translate_chunk_batch(
-                    [item_by_number[number]], max_attempts=2
-                ).get(number)
+                if budget["batch_calls"] >= budget["max_batch_calls"]:
+                    budget["budget_exhausted"] = True
+                    parsed.pop(number, None)
+                    collapse_rejected.add(number)
+                    continue
+                budget["collapse_retries"] += 1
+                recovered = run_batch([item_by_number[number]]).get(number)
                 recovered_translation = self._normalize_translation(
                     recovered.get("translation_vi", "") if recovered else ""
                 )
@@ -487,15 +520,14 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
                     )
                 else:
                     parsed.pop(number, None)
+                    collapse_rejected.add(number)
                     logger.warning(
                         f"[Chunk Quality Validation] Sentence #{number} still collapsed "
                         "or empty after isolated retry; leave for sentence-level fallback."
                     )
-            return parsed
-
 
         expected = {int(item["sentence_number"]) for item in items}
-        missing = sorted(expected - set(parsed))
+        missing = sorted((expected - set(parsed)) - collapse_rejected)
 
         if not missing:
             return parsed
@@ -511,30 +543,47 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
             if int(item["sentence_number"]) in missing
         ]
         if missing_items and len(missing_items) < len(items):
+            if budget["batch_calls"] >= budget["max_batch_calls"]:
+                budget["budget_exhausted"] = True
+                return parsed
             logger.info(
                 f"[Chunk Recovery] Retrying only {len(missing_items)} missing sentences "
                 f"from batch size {len(items)}."
             )
-            recovered = self._translate_chunk_batch(missing_items, max_attempts=2)
+            budget["missing_retries"] += 1
+            recovered = run_batch(missing_items)
             parsed.update(recovered)
-            missing = sorted(expected - set(parsed))
+            missing = sorted((expected - set(parsed)) - collapse_rejected)
             if not missing:
                 return parsed
 
-        # If the batch remains incomplete or completely failed, split it.
-        # This prevents repeated expensive retries of the same oversized prompt.
-        if len(items) > 1:
-            midpoint = len(items) // 2
-            left_items = items[:midpoint]
-            right_items = items[midpoint:]
-            logger.warning(
-                f"[Chunk Adaptive Split] depth={depth} splitting "
-                f"{len(items)} sentences into {len(left_items)} + {len(right_items)}."
-            )
-            left_results = self._translate_chunk_adaptive(left_items, depth + 1)
-            right_results = self._translate_chunk_adaptive(right_items, depth + 1)
-            parsed.update(left_results)
-            parsed.update(right_results)
+        # If remaining missing items persist, split ONLY the remaining unsettled items
+        # within explicit split-depth and call-budget bounds so prior successes are kept.
+        remaining_items = [
+            item for item in items
+            if int(item["sentence_number"]) in missing
+        ]
+        if len(remaining_items) > 1:
+            if depth >= budget["max_split_depth"]:
+                logger.warning(
+                    f"[Chunk Recovery] Reached max_split_depth={budget['max_split_depth']}; "
+                    f"leaving {missing} for sentence-level fallback."
+                )
+            elif budget["batch_calls"] >= budget["max_batch_calls"]:
+                budget["budget_exhausted"] = True
+            else:
+                midpoint = len(remaining_items) // 2
+                left_items = remaining_items[:midpoint]
+                right_items = remaining_items[midpoint:]
+                budget["adaptive_splits"] += 1
+                logger.warning(
+                    f"[Chunk Adaptive Split] depth={depth} splitting "
+                    f"{len(remaining_items)} sentences into {len(left_items)} + {len(right_items)}."
+                )
+                left_results = self._translate_chunk_adaptive(left_items, depth + 1, budget=budget)
+                right_results = self._translate_chunk_adaptive(right_items, depth + 1, budget=budget)
+                parsed.update(left_results)
+                parsed.update(right_results)
 
         final_missing = sorted(expected - set(parsed))
         if final_missing:
@@ -579,6 +628,7 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
     ) -> Dict[int, Dict[str, Any]]:
         """Translates a bounded chunk with adaptive recovery and splitting."""
         if not sentences:
+            self.last_chunk_metrics = {"expected_sentences": 0, "completed_sentences": 0, "batch_calls": 0}
             return {}
 
         items = [
@@ -592,18 +642,40 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
             for item in sentences
         ]
         groups = self._split_chunk_items_by_budget(items)
-        if len(groups) == 1:
-            return self._translate_chunk_adaptive(groups[0])
+        if len(groups) > 1:
+            logger.info(
+                f"[Chunk Planner] Split batch of {len(items)} sentences into "
+                f"{[len(group) for group in groups]} before inference "
+                f"(max_sentences={os.environ.get('LLM_CHUNK_MAX_SENTENCES', '4')}, "
+                f"max_payload_chars={os.environ.get('LLM_CHUNK_PROMPT_PAYLOAD_MAX_CHARS', '7000')})."
+            )
 
-        logger.info(
-            f"[Chunk Planner] Split batch of {len(items)} sentences into "
-            f"{[len(group) for group in groups]} before inference "
-            f"(max_sentences={os.environ.get('LLM_CHUNK_MAX_SENTENCES', '4')}, "
-            f"max_payload_chars={os.environ.get('LLM_CHUNK_PROMPT_PAYLOAD_MAX_CHARS', '7000')})."
-        )
+        agg = {
+            "planner_groups": len(groups),
+            "expected_sentences": len(items),
+            "completed_sentences": 0,
+            "batch_calls": 0,
+            "missing_retries": 0,
+            "collapse_retries": 0,
+            "adaptive_splits": 0,
+            "max_split_depth_reached": 0,
+            "budget_exhausted": False,
+        }
         combined: Dict[int, Dict[str, Any]] = {}
         for group in groups:
-            combined.update(self._translate_chunk_adaptive(group))
+            budget = self._new_adaptive_budget()
+            combined.update(self._translate_chunk_adaptive(group, depth=0, budget=budget))
+            agg["batch_calls"] += budget["batch_calls"]
+            agg["missing_retries"] += budget["missing_retries"]
+            agg["collapse_retries"] += budget["collapse_retries"]
+            agg["adaptive_splits"] += budget["adaptive_splits"]
+            agg["max_split_depth_reached"] = max(
+                agg["max_split_depth_reached"], budget["max_split_depth_reached"]
+            )
+            agg["budget_exhausted"] = agg["budget_exhausted"] or budget["budget_exhausted"]
+
+        agg["completed_sentences"] = len(combined)
+        self.last_chunk_metrics = agg
         return combined
 
     def build_sentence_context(
