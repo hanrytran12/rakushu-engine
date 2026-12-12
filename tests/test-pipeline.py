@@ -225,6 +225,10 @@ class TestRakushuPipeline(unittest.TestCase):
         self.assertNotIn("津", [c["term"] for c in candidates["t2"]])
         self.assertEqual([c["meaning"] for c in candidates["t2"]], ["đếm chung"])
 
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Ollama LLM test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_04_sentence_level_translation(self):
         """Validates sentence translation with local context and token meanings."""
         llm_svc = LlmEnrichmentService()
@@ -331,7 +335,8 @@ class TestRakushuPipeline(unittest.TestCase):
         self.assertIn('"token_candidates"', prompts[0])
         self.assertIn('"candidate_id": "t1-c1"', prompts[0])
         self.assertIn('"meaning_vi": "cảm lạnh"', prompts[0])
-        self.assertIn("trả về đúng một token_selection chỉ gồm token_key và candidate_id", prompts[0])
+        self.assertIn("Với MỖI token_key có candidates", prompts[0])
+        self.assertIn("NO_SUITABLE_CANDIDATE", prompts[0])
         self.assertIn("là nguồn duy nhất để chọn nghĩa cho token đã biết", prompts[0])
         self.assertNotIn("gloss_en", prompts[0])
         self.assertNotIn("contextual_meaning_vi", prompts[0])
@@ -886,6 +891,10 @@ class TestRakushuPipeline(unittest.TestCase):
         self.assertIn("Câu 7 về chủ đề riêng.", captured["prompt"])
         self.assertNotIn("Câu 1 về chủ đề riêng.", captured["prompt"])
         self.assertIn("Câu cần dịch", captured["prompt"])
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Whisper/Ollama E2E test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_13_end_to_end_pipeline(self):
         """Runs full end-to-end pipeline and checks sentence-level result objects."""
         media_file = "samples/japanese_podcast_10s.mp4"

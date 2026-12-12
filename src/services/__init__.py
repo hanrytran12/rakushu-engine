@@ -8,6 +8,7 @@ _MODULES = {
     "HierarchicalKnowledgeMatcher": (".hierarchical_matcher", "HierarchicalKnowledgeMatcher"),
     "LlmEnrichmentService": (".llm_service", "LlmEnrichmentService"),
     "LlmOovValidator": (".llm_oov_validator", "LlmOovValidator"),
+    "CandidateResolver": (".candidate_resolver", "CandidateResolver"),
     "BunsetsuService": (".bunsetsu_service", "BunsetsuService"),
     "YouTubeService": (".youtube_service", "YouTubeService"),
     "MediaInspector": (".media_inspector", "MediaInspector"),

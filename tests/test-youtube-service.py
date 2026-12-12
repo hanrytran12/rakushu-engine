@@ -110,10 +110,10 @@ class TestYouTubeService(unittest.TestCase):
         self.assertTrue(file_path.endswith(".mp4"))
     @patch.object(YouTubeService, "download_video")
     @patch.object(AsrService, "transcribe")
-
+    @patch.object(LlmEnrichmentService, "translate_chunk", return_value={})
     @patch.object(LlmEnrichmentService, "translate_sentence_with_context")
     def test_06_pipeline_youtube_routing(
-        self, mock_s_trans, mock_asr, mock_yt_download
+        self, mock_s_trans, mock_chunk, mock_asr, mock_yt_download
     ):
         """Tests that run_pipeline detects YouTube URL, downloads MP4, and populates video_path."""
         import importlib

@@ -1,0 +1,68 @@
+{
+  "config_version": "frozen_v1",
+  "code_revision": "9148f349a9657eff67140e483ea910d10c63ff4f",
+  "environment": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "packages": {
+      "spacy": "3.7.5",
+      "ginza": "5.2.0",
+      "ja-ginza": "5.2.0",
+      "Janome": "0.5.0",
+      "faster-whisper": "1.2.1",
+      "fastapi": "0.141.1",
+      "pydantic": "2.13.5",
+      "requests": "2.34.2"
+    }
+  },
+  "databases": {
+    "jmdict_1000_staging.db": {
+      "sha256": "1d500ba459be13c869b1c6d4a62dc70286b8bf777a8e807e030d52c008d4c1f4",
+      "row_counts": {
+        "staging_entries": 190053,
+        "grammar": 1410,
+        "phrases": 10979,
+        "compound_words": 10596,
+        "oov_candidates": 230
+      }
+    },
+    "dictionary.db": {
+      "sha256": "20a2aa8e60024cbf521f64f75ded98705c647fcd6d137e2b1e0e730e60006485"
+    },
+    "ginza_reference.db": {
+      "sha256": "22cb427913e15c5c9fa8e8e23fe829ffddb03923c5f01a80a6a75c50a2400646"
+    }
+  },
+  "datasets": {
+    "nlp_knowledge_rakushu_v1.json": "b05ff8ac4ce6447f67798cea6aa3e1bf2af0dcbc48f59d0707da2002e1573e32",
+    "nlp_ud_gsd_v1.json": "9ed97a206732ff0a769ff9024200b8cf3c90080286ac78c7bdb73ea7a7f8e66f",
+    "translation_reliability_v1.json": "c1b81c1531f75fd03290ca81ea28961682aaee1ad970be650ae99a7258893da8",
+    "wsd_benchmark_v1.json": "045550172c20547bdd9956713b2445833019d5a8c61b4aaad85153f910bd1daf"
+  },
+  "knowledge_config": {
+    "default_db": "data/jmdict_1000_staging.db",
+    "benchmark_exclude_terms": [],
+    "runtime_default_exclude_terms": [
+      "ポッドキャスト",
+      "若者言葉"
+    ],
+    "candidate_limit": 5
+  },
+  "llm_runtime_config": {
+    "status": "NO_LOCAL_RUNTIME",
+    "default_local_llm_url": "http://localhost:11434",
+    "default_local_llm_model": "qwen3:4b",
+    "temperature": 0.3,
+    "num_ctx": 4096,
+    "long_prompt_num_ctx": 8192,
+    "long_prompt_threshold_chars": 8000,
+    "chunk_max_sentences": 4,
+    "chunk_prompt_payload_max_chars": 7000,
+    "max_retries": 3,
+    "candidate_repair_max_attempts": 1,
+    "adaptive_max_split_depth": 4,
+    "adaptive_max_batch_calls": 16
+  }
+}

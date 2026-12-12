@@ -187,37 +187,49 @@ class TestFlow04OovLifecycle(unittest.TestCase):
         self.assertIn("Thư giãn", entry.meaning)
 
     def test_06_internal_dictionary_api(self):
-        """Tests the internal dictionary sync and lookup endpoints."""
-        # 1. Dictionary lookup endpoint for existing term
-        res_dict = self.client.get("/api/v1/dictionary/lookup?term=日本")
-        self.assertEqual(res_dict.status_code, 200)
-        d_data = res_dict.json()
-        self.assertTrue(d_data["found"])
-        self.assertEqual(d_data["entry"]["term"], "日本")
+        """Tests the internal dictionary sync and lookup endpoints on an isolated temp DB."""
+        from unittest.mock import patch
+        dictionary_router = importlib.import_module("src.api.dictionary_router")
 
-        # 2. Sync new word from BE Service
-        sync_payload = {
-            "term": "推し活",
-            "reading": "おしかつ",
-            "pos": "NOUN",
-            "meaning": "Hoạt động ủng hộ thần tượng (oshi)",
-            "definition_tags": "curator-verified"
-        }
-        sync_res = self.client.post("/api/v1/internal/dictionary/sync", json=sync_payload)
-        self.assertEqual(sync_res.status_code, 200)
-        self.assertTrue(sync_res.json()["success"])
+        conn = sqlite3.connect(self.temp_db_path)
+        conn.execute(
+            "INSERT INTO staging_entries (term, reading, pos, meaning_vi, gloss_en) VALUES (?, ?, ?, ?, ?)",
+            ("日本", "にほん", "noun", "Nhật Bản", "Japan"),
+        )
+        conn.commit()
+        conn.close()
 
-        # 3. Lookup newly synced word
-        res_synced = self.client.get("/api/v1/dictionary/lookup?term=推し活")
-        self.assertEqual(res_synced.status_code, 200)
-        self.assertTrue(res_synced.json()["found"])
-        self.assertEqual(res_synced.json()["entry"]["term"], "推し活")
+        with patch.object(dictionary_router, "_knowledge_svc", self.knowledge_svc):
+            # 1. Dictionary lookup endpoint for existing term
+            res_dict = self.client.get("/api/v1/dictionary/lookup?term=日本")
+            self.assertEqual(res_dict.status_code, 200)
+            d_data = res_dict.json()
+            self.assertTrue(d_data["found"])
+            self.assertEqual(d_data["entry"]["term"], "日本")
 
-        # 4. Sync OOV candidate status directly (e.g. Reject or manual)
-        status_payload = {"term": "推し活", "status": "REJECTED"}
-        status_res = self.client.post("/api/v1/internal/oov/sync-status", json=status_payload)
-        self.assertEqual(status_res.status_code, 200)
-        self.assertTrue(status_res.json()["success"])
+            # 2. Sync new word from BE Service
+            sync_payload = {
+                "term": "推し活",
+                "reading": "おしかつ",
+                "pos": "NOUN",
+                "meaning": "Hoạt động ủng hộ thần tượng (oshi)",
+                "definition_tags": "curator-verified"
+            }
+            sync_res = self.client.post("/api/v1/internal/dictionary/sync", json=sync_payload)
+            self.assertEqual(sync_res.status_code, 200)
+            self.assertTrue(sync_res.json()["success"])
+
+            # 3. Lookup newly synced word
+            res_synced = self.client.get("/api/v1/dictionary/lookup?term=推し活")
+            self.assertEqual(res_synced.status_code, 200)
+            self.assertTrue(res_synced.json()["found"])
+            self.assertEqual(res_synced.json()["entry"]["term"], "推し活")
+
+            # 4. Sync OOV candidate status directly (e.g. Reject or manual)
+            status_payload = {"term": "推し活", "status": "REJECTED"}
+            status_res = self.client.post("/api/v1/internal/oov/sync-status", json=status_payload)
+            self.assertEqual(status_res.status_code, 200)
+            self.assertTrue(status_res.json()["success"])
 
 
 if __name__ == "__main__":

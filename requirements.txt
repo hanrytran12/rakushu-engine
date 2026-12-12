@@ -1,0 +1,30 @@
+# Tested on Python 3.11.9 (Windows 11)
+# External system requirements:
+# - ffmpeg (required on PATH for ASR audio extraction / pydub)
+# - Ollama runtime + local model (e.g. qwen3:4b) for live LLM enrichment
+
+# Core API & HTTP
+fastapi==0.141.1
+uvicorn==0.53.0
+pydantic==2.13.5
+python-multipart==0.0.32
+python-dotenv==1.2.3
+requests==2.34.2
+httpx==0.28.1
+
+# Japanese NLP
+spacy==3.7.5
+ginza==5.2.0
+ja-ginza==5.2.0
+SudachiPy==0.6.11
+SudachiDict-core==20260723
+Janome==0.5.0
+
+# ASR & Media Ingestion
+faster-whisper==1.2.1
+ctranslate2==4.8.2
+pydub==0.25.1
+yt-dlp==2026.8.19
+
+# Optional Cloud Fallback
+openai==3.8.0

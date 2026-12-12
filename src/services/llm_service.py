@@ -5,7 +5,14 @@ import re
 import time
 import logging
 from typing import List, Dict, Any, Tuple, Optional
-from src.models import TokenModel, DictionaryEntry, OovCandidate
+from src.models import (
+    TokenModel,
+    DictionaryEntry,
+    OovCandidate,
+    CandidateResolutionState,
+    SentenceResolutionReport,
+)
+from src.services.candidate_resolver import CandidateResolver
 
 logger = logging.getLogger("RakushuPipeline")
 
@@ -19,6 +26,9 @@ class LlmEnrichmentService:
         self.timeout = float(os.environ.get("LLM_TIMEOUT", "3600.0"))
         self.max_retries = int(os.environ.get("LLM_MAX_RETRIES", "3"))
         self.last_sentence_translation_failed = False
+        self.last_resolution_report: Optional[SentenceResolutionReport] = None
+        self.last_chunk_metrics: Dict[str, Any] = {}
+        self._candidate_resolver = CandidateResolver()
 
     def _call_llm(
         self,
@@ -284,7 +294,12 @@ class LlmEnrichmentService:
         prompt = f"""Bạn là engine dịch Nhật-Việt cho Rakushu.
 Dịch tất cả các câu dưới đây sang tiếng Việt, giữ nguyên số câu và không gộp, bỏ hoặc đổi số câu.
 Candidate payload được nhóm theo token_key. Mỗi token có thể có nhiều entries; mỗi entry có term, reading, POS và candidates chứa candidate_id cùng meaning_vi. meaning_vi là nghĩa tiếng Việt có sẵn trong dictionary và là nguồn duy nhất để chọn nghĩa cho token đã biết; hãy giữ nguyên nghĩa đã chọn.
-Với MỖI token_key có candidates, trả về đúng một token_selection chỉ gồm token_key và candidate_id. Chọn candidate dựa trên nghĩa tiếng Việt có sẵn, câu nguồn tiếng Nhật, lemma/reading/POS và ngữ cảnh. Chỉ chọn candidate_id có trong đúng token_key; tuyệt đối không tạo ID mới hoặc lấy candidate từ token khác. Nếu các nghĩa trong dictionary đều không phù hợp, vẫn chọn candidate phù hợp nhất trong các lựa chọn hiện có thay vì tự bịa nghĩa.
+Với MỖI token_key có candidates, trả về đúng một mục trong token_selections cho token_key đó:
+- {{"token_key": "t1", "status": "SELECTED", "candidate_id": "t1-c1"}} nếu có candidate_id phù hợp với ngữ cảnh;
+- {{"token_key": "t1", "status": "NO_SUITABLE_CANDIDATE", "candidate_id": null, "reason": "..."}} nếu không có nghĩa nào trong dictionary phù hợp ngữ cảnh;
+- {{"token_key": "t1", "status": "AMBIGUOUS", "candidate_id": null, "reason": "..."}} nếu nhiều candidate đều có thể đúng;
+- {{"token_key": "t1", "status": "UNRESOLVED", "candidate_id": null, "reason": "..."}} nếu thiếu ngữ cảnh để kết luận.
+Chỉ chọn candidate_id có trong đúng token_key; tuyệt đối không tạo ID mới, không lấy candidate từ token khác, và không ép chọn nghĩa sai khi dictionary thiếu nghĩa phù hợp.
 Phần dịch phải giữ đủ tất cả mệnh đề, phủ định, nguyên nhân-kết quả, thời gian và đối tượng trong câu nguồn; tự rà soát theo từng mệnh đề trước khi trả lời. Nếu câu dịch còn thiếu ý, không được đánh dấu complete=true. oov_learning chỉ dùng cho từ thực sự chưa có candidate phù hợp trong dictionary.
 
 INPUT:
@@ -297,7 +312,7 @@ Trả về JSON đúng cấu trúc:
       "sentence_number": 1,
       "translation_vi": "...",
       "translation_review": {{"complete": true, "missing_content": []}},
-      "token_selections": [{{"token_key": "t1", "candidate_id": "t1-c1"}}],
+      "token_selections": [{{"token_key": "t1", "status": "SELECTED", "candidate_id": "t1-c1"}}],
       "oov_learning": [{{"term": "...", "pos": "NOUN", "suggested_meaning": "...", "confidence_score": 0.95}}]
     }}
   ]
@@ -352,13 +367,23 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
                     if len(valid_ids) > 1:
                         multi_candidate_keys[str(key)] = valid_ids
             selected_by_key = {
-                str(selection.get("token_key", "")).strip(): str(selection.get("candidate_id", "")).strip()
+                str(selection.get("token_key", "")).strip(): str(selection.get("candidate_id") or "").strip()
+                for selection in normalized_selections
+                if isinstance(selection, dict)
+            }
+            status_by_key = {
+                str(selection.get("token_key", "")).strip(): str(selection.get("status") or "").strip().upper()
                 for selection in normalized_selections
                 if isinstance(selection, dict)
             }
             missing_keys = sorted(
                 key for key, candidate_ids in multi_candidate_keys.items()
                 if selected_by_key.get(key) not in candidate_ids
+                and status_by_key.get(key) not in {
+                    CandidateResolutionState.NO_SUITABLE_CANDIDATE,
+                    CandidateResolutionState.AMBIGUOUS,
+                    CandidateResolutionState.UNRESOLVED,
+                }
             )
             if missing_keys:
                 logger.warning(
@@ -415,21 +440,50 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
         has_missing_content = bool(missing.strip()) if isinstance(missing, str) else bool(missing)
         return review.get("complete") is False or has_missing_content
 
+    def _new_adaptive_budget(self) -> Dict[str, Any]:
+        return {
+            "batch_calls": 0,
+            "max_batch_calls": max(1, int(os.environ.get("LLM_ADAPTIVE_MAX_BATCH_CALLS", "16"))),
+            "max_split_depth": max(0, int(os.environ.get("LLM_ADAPTIVE_MAX_SPLIT_DEPTH", "4"))),
+            "missing_retries": 0,
+            "collapse_retries": 0,
+            "adaptive_splits": 0,
+            "max_split_depth_reached": 0,
+            "budget_exhausted": False,
+        }
+
     def _translate_chunk_adaptive(
         self,
         items: List[Dict[str, Any]],
         depth: int = 0,
+        budget: Optional[Dict[str, Any]] = None,
     ) -> Dict[int, Dict[str, Any]]:
-        """Recovers failed chunk translations by retrying missing items, then splitting."""
+        """Recovers failed chunk translations by retrying missing items, then bounded splitting."""
         if not items:
             return {}
 
-        parsed = self._translate_chunk_batch(items, max_attempts=2)
+        if budget is None:
+            budget = self._new_adaptive_budget()
+        budget["max_split_depth_reached"] = max(budget["max_split_depth_reached"], depth)
+
+        def run_batch(batch_items: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
+            if budget["batch_calls"] >= budget["max_batch_calls"]:
+                budget["budget_exhausted"] = True
+                logger.warning(
+                    f"[Chunk Recovery Budget] Reached max_batch_calls={budget['max_batch_calls']}; "
+                    "stopping further recovery calls for this chunk."
+                )
+                return {}
+            budget["batch_calls"] += 1
+            return self._translate_chunk_batch(batch_items, max_attempts=2)
+
+        parsed = run_batch(items)
+        collapse_rejected = set()
 
         # Semantic guard: non-empty output is not enough when unrelated source
         # sentences all receive the same translation. Retry suspect outputs one by
-        # one; unresolved items remain missing so the pipeline can use its existing
-        # sentence-level fallback rather than publishing a known-collapsed batch.
+        # one; unresolved items stay out of parsed while still allowing non-collapse
+        # missing sentences in the same batch to recover.
         collapse_groups = self._find_translation_collapse_groups(items, parsed)
         if collapse_groups:
             suspect_numbers = sorted({
@@ -448,9 +502,13 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
                 previous_translation = self._normalize_translation(
                     previous.get("translation_vi", "")
                 )
-                recovered = self._translate_chunk_batch(
-                    [item_by_number[number]], max_attempts=2
-                ).get(number)
+                if budget["batch_calls"] >= budget["max_batch_calls"]:
+                    budget["budget_exhausted"] = True
+                    parsed.pop(number, None)
+                    collapse_rejected.add(number)
+                    continue
+                budget["collapse_retries"] += 1
+                recovered = run_batch([item_by_number[number]]).get(number)
                 recovered_translation = self._normalize_translation(
                     recovered.get("translation_vi", "") if recovered else ""
                 )
@@ -462,15 +520,14 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
                     )
                 else:
                     parsed.pop(number, None)
+                    collapse_rejected.add(number)
                     logger.warning(
                         f"[Chunk Quality Validation] Sentence #{number} still collapsed "
                         "or empty after isolated retry; leave for sentence-level fallback."
                     )
-            return parsed
-
 
         expected = {int(item["sentence_number"]) for item in items}
-        missing = sorted(expected - set(parsed))
+        missing = sorted((expected - set(parsed)) - collapse_rejected)
 
         if not missing:
             return parsed
@@ -486,30 +543,47 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
             if int(item["sentence_number"]) in missing
         ]
         if missing_items and len(missing_items) < len(items):
+            if budget["batch_calls"] >= budget["max_batch_calls"]:
+                budget["budget_exhausted"] = True
+                return parsed
             logger.info(
                 f"[Chunk Recovery] Retrying only {len(missing_items)} missing sentences "
                 f"from batch size {len(items)}."
             )
-            recovered = self._translate_chunk_batch(missing_items, max_attempts=2)
+            budget["missing_retries"] += 1
+            recovered = run_batch(missing_items)
             parsed.update(recovered)
-            missing = sorted(expected - set(parsed))
+            missing = sorted((expected - set(parsed)) - collapse_rejected)
             if not missing:
                 return parsed
 
-        # If the batch remains incomplete or completely failed, split it.
-        # This prevents repeated expensive retries of the same oversized prompt.
-        if len(items) > 1:
-            midpoint = len(items) // 2
-            left_items = items[:midpoint]
-            right_items = items[midpoint:]
-            logger.warning(
-                f"[Chunk Adaptive Split] depth={depth} splitting "
-                f"{len(items)} sentences into {len(left_items)} + {len(right_items)}."
-            )
-            left_results = self._translate_chunk_adaptive(left_items, depth + 1)
-            right_results = self._translate_chunk_adaptive(right_items, depth + 1)
-            parsed.update(left_results)
-            parsed.update(right_results)
+        # If remaining missing items persist, split ONLY the remaining unsettled items
+        # within explicit split-depth and call-budget bounds so prior successes are kept.
+        remaining_items = [
+            item for item in items
+            if int(item["sentence_number"]) in missing
+        ]
+        if len(remaining_items) > 1:
+            if depth >= budget["max_split_depth"]:
+                logger.warning(
+                    f"[Chunk Recovery] Reached max_split_depth={budget['max_split_depth']}; "
+                    f"leaving {missing} for sentence-level fallback."
+                )
+            elif budget["batch_calls"] >= budget["max_batch_calls"]:
+                budget["budget_exhausted"] = True
+            else:
+                midpoint = len(remaining_items) // 2
+                left_items = remaining_items[:midpoint]
+                right_items = remaining_items[midpoint:]
+                budget["adaptive_splits"] += 1
+                logger.warning(
+                    f"[Chunk Adaptive Split] depth={depth} splitting "
+                    f"{len(remaining_items)} sentences into {len(left_items)} + {len(right_items)}."
+                )
+                left_results = self._translate_chunk_adaptive(left_items, depth + 1, budget=budget)
+                right_results = self._translate_chunk_adaptive(right_items, depth + 1, budget=budget)
+                parsed.update(left_results)
+                parsed.update(right_results)
 
         final_missing = sorted(expected - set(parsed))
         if final_missing:
@@ -554,6 +628,7 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
     ) -> Dict[int, Dict[str, Any]]:
         """Translates a bounded chunk with adaptive recovery and splitting."""
         if not sentences:
+            self.last_chunk_metrics = {"expected_sentences": 0, "completed_sentences": 0, "batch_calls": 0}
             return {}
 
         items = [
@@ -567,18 +642,40 @@ Chỉ trả JSON. Không thêm markdown hay giải thích.
             for item in sentences
         ]
         groups = self._split_chunk_items_by_budget(items)
-        if len(groups) == 1:
-            return self._translate_chunk_adaptive(groups[0])
+        if len(groups) > 1:
+            logger.info(
+                f"[Chunk Planner] Split batch of {len(items)} sentences into "
+                f"{[len(group) for group in groups]} before inference "
+                f"(max_sentences={os.environ.get('LLM_CHUNK_MAX_SENTENCES', '4')}, "
+                f"max_payload_chars={os.environ.get('LLM_CHUNK_PROMPT_PAYLOAD_MAX_CHARS', '7000')})."
+            )
 
-        logger.info(
-            f"[Chunk Planner] Split batch of {len(items)} sentences into "
-            f"{[len(group) for group in groups]} before inference "
-            f"(max_sentences={os.environ.get('LLM_CHUNK_MAX_SENTENCES', '4')}, "
-            f"max_payload_chars={os.environ.get('LLM_CHUNK_PROMPT_PAYLOAD_MAX_CHARS', '7000')})."
-        )
+        agg = {
+            "planner_groups": len(groups),
+            "expected_sentences": len(items),
+            "completed_sentences": 0,
+            "batch_calls": 0,
+            "missing_retries": 0,
+            "collapse_retries": 0,
+            "adaptive_splits": 0,
+            "max_split_depth_reached": 0,
+            "budget_exhausted": False,
+        }
         combined: Dict[int, Dict[str, Any]] = {}
         for group in groups:
-            combined.update(self._translate_chunk_adaptive(group))
+            budget = self._new_adaptive_budget()
+            combined.update(self._translate_chunk_adaptive(group, depth=0, budget=budget))
+            agg["batch_calls"] += budget["batch_calls"]
+            agg["missing_retries"] += budget["missing_retries"]
+            agg["collapse_retries"] += budget["collapse_retries"]
+            agg["adaptive_splits"] += budget["adaptive_splits"]
+            agg["max_split_depth_reached"] = max(
+                agg["max_split_depth_reached"], budget["max_split_depth_reached"]
+            )
+            agg["budget_exhausted"] = agg["budget_exhausted"] or budget["budget_exhausted"]
+
+        agg["completed_sentences"] = len(combined)
+        self.last_chunk_metrics = agg
         return combined
 
     def build_sentence_context(
@@ -634,7 +731,7 @@ Dictionary token candidates (chỉ chứa nghĩa tiếng Việt đã có trong d
 Yêu cầu dịch CHỈ câu cần dịch sang tiếng Việt và trả về JSON:
 - "translation_vi": bản dịch tiếng Việt đầy đủ và tự nhiên của câu, giữ đủ từng mệnh đề và phủ định từ câu nguồn.
 - "translation_review": {{"complete": true, "missing_content": []}}; tự đối chiếu từng mệnh đề nguồn. Nếu còn bỏ sót nội dung, đặt complete=false và liệt kê ngắn các loại nội dung bị thiếu.
-- "token_selections": [{{"token_key": "t1", "candidate_id": "t1-c1"}}]; với mỗi token_key có candidates, chọn đúng một candidate_id tồn tại dưới đúng token_key dựa trên meaning_vi có sẵn và ngữ cảnh. Không tạo nghĩa mới cho token đã có trong dictionary.
+- "token_selections": [{{"token_key": "t1", "status": "SELECTED", "candidate_id": "t1-c1"}}]; với mỗi token_key có candidates, chọn đúng một candidate_id tồn tại dưới đúng token_key dựa trên meaning_vi có sẵn và ngữ cảnh, hoặc trả về status "NO_SUITABLE_CANDIDATE" / "AMBIGUOUS" / "UNRESOLVED" với "candidate_id": null nếu dictionary thiếu nghĩa phù hợp hoặc mơ hồ. Không tạo nghĩa mới cho token đã có trong dictionary.
 - "oov_learning": [{{"term": "từ OOV", "pos": "NOUN", "suggested_meaning": "định nghĩa", "confidence_score": 0.95}}]; chỉ đề xuất cho từ thật sự chưa có candidate phù hợp.
 - "context_sufficient": true nếu ngữ cảnh hiện tại đủ để xác định các đại từ/tham chiếu; false nếu cần thêm ngữ cảnh.
 - "context_issue": mô tả ngắn điều còn thiếu, nếu có.
@@ -656,10 +753,20 @@ Yêu cầu dịch CHỈ câu cần dịch sang tiếng Việt và trả về JSO
             vi_trans = str(res.get("translation_vi", "")).strip()
             if vi_trans and vi_trans.lower() not in ("bản dịch tiếng việt tự nhiên", "bản dịch tiếng việt"):
                 raw_selections = res.get("token_selections", [])
-                t_meanings = self.resolve_token_selections(raw_selections, token_candidates, tokens)
+                report = self.resolve_token_selections_detailed(
+                    raw_selections, token_candidates, tokens
+                )
+                if report.recoverable_token_keys:
+                    report = self.repair_token_selections(
+                        sentence_text=sentence_text,
+                        tokens=tokens,
+                        token_candidates=token_candidates,
+                        report=report,
+                    )
+                self.last_resolution_report = report
                 cands = self._parse_oov_candidates(res.get("oov_learning", []), oov_terms_list, sentence_text)
                 logger.info(f"[Sentence Fallback] SUCCESS target='{sentence_text}' | translation='{vi_trans}'")
-                return vi_trans, t_meanings, cands
+                return vi_trans, report.legacy_meanings, cands
 
         if res and self._has_explicit_translation_gap(res):
             review = res.get("translation_review", {})
@@ -671,13 +778,110 @@ Yêu cầu dịch CHỈ câu cần dịch sang tiếng Việt và trả về JSO
                 missing_count,
             )
         self.last_sentence_translation_failed = True
+        self.last_resolution_report = None
         logger.warning(f"[Sentence Fallback] FINAL FAILURE target='{sentence_text}' | returning empty translation")
-        km = {d.term: d.meaning.split("(")[0].strip() for d in matched_knowledge}
-        default_meanings = {
-            t.surface: km.get(t.surface, km.get(t.lemma, ""))
-            for t in tokens if t.pos not in ("PUNCTUATION", "PARTICLE", "AUX_VERB")
-        }
-        return "", default_meanings, []
+        return "", {}, []
+
+    def resolve_token_selections_detailed(
+        self,
+        selections: Any,
+        token_candidates: Dict[str, List[Dict[str, str]]],
+        tokens: List[TokenModel],
+        sentence_number: Optional[int] = None,
+    ) -> SentenceResolutionReport:
+        """Resolves LLM selections and returns an explicit SentenceResolutionReport."""
+        report = self._candidate_resolver.resolve(
+            selections=selections,
+            token_candidates=token_candidates,
+            tokens=tokens,
+            sentence_number=sentence_number,
+        )
+        self.last_resolution_report = report
+        return report
+
+    def repair_token_selections(
+        self,
+        sentence_text: str,
+        tokens: List[TokenModel],
+        token_candidates: Dict[str, List[Dict[str, Any]]],
+        report: SentenceResolutionReport,
+        sentence_number: Optional[int] = None,
+    ) -> SentenceResolutionReport:
+        """Runs bounded targeted candidate repair for invalid/missing selections only."""
+        max_repairs = max(0, int(os.environ.get("LLM_CANDIDATE_REPAIR_MAX_ATTEMPTS", "1")))
+        if max_repairs <= 0 or not report.recoverable_token_keys:
+            return report
+
+        started = time.perf_counter()
+        remaining = list(report.recoverable_token_keys)
+        report.recovery_reason = f"recoverable_keys:{','.join(remaining)}"
+        resolved_keys: List[str] = []
+
+        for _ in range(max_repairs):
+            targeted_candidates = {
+                key: token_candidates[key]
+                for key in remaining
+                if key in token_candidates
+            }
+            if not targeted_candidates:
+                break
+
+            report.recovery_attempted = True
+            compact_targeted = self._compact_chunk_prompt_items([{
+                "sentence_number": sentence_number or 1,
+                "text": sentence_text,
+                "token_candidates": targeted_candidates,
+            }])[0]["token_candidates"]
+            prompt = (
+                "Sửa lựa chọn candidate bị thiếu hoặc không hợp lệ cho câu tiếng Nhật sau.\n"
+                f"Câu nguồn: {sentence_text}\n"
+                f"Chỉ xét các token_candidates sau: {json.dumps(compact_targeted, ensure_ascii=False)}\n"
+                "Trả về JSON: "
+                '{"token_selections": [{"token_key": "t1", "status": "SELECTED", "candidate_id": "t1-c1"}]}. '
+                'Nếu không có nghĩa phù hợp, dùng "status": "NO_SUITABLE_CANDIDATE", "candidate_id": null. '
+                'Nếu mơ hồ, dùng "status": "AMBIGUOUS", "candidate_id": null.'
+            )
+            res = self._call_llm(prompt, max_attempts=1, request_purpose="candidate_repair")
+            raw_repair = res.get("token_selections", []) if isinstance(res, dict) else []
+            subreport = self._candidate_resolver.resolve(
+                selections=raw_repair,
+                token_candidates=targeted_candidates,
+                tokens=tokens,
+                sentence_number=sentence_number,
+            )
+
+            next_remaining: List[str] = []
+            for key in remaining:
+                existing_rec = report.records_by_key.get(key)
+                if existing_rec is not None:
+                    existing_rec.recovery_attempted = True
+                cand_rec = subreport.records_by_key.get(key)
+                if cand_rec and cand_rec.state in (
+                    CandidateResolutionState.VALID,
+                    CandidateResolutionState.NO_SUITABLE_CANDIDATE,
+                    CandidateResolutionState.AMBIGUOUS,
+                ):
+                    cand_rec.recovery_attempted = True
+                    cand_rec.recovery_succeeded = True
+                    report.records[cand_rec.token_id] = cand_rec
+                    report.records_by_key[key] = cand_rec
+                    resolved_keys.append(key)
+                else:
+                    next_remaining.append(key)
+            remaining = next_remaining
+            if not remaining:
+                break
+
+        report.recoverable_token_keys = remaining
+        report.recovery_latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        report.recovery_succeeded = bool(resolved_keys)
+        CandidateResolver.refresh_summary(report, tokens)
+        self.last_resolution_report = report
+        logger.info(
+            f"[Candidate Repair] sentence={sentence_number} reason={report.recovery_reason} "
+            f"repaired={resolved_keys} remaining={remaining} latency_ms={report.recovery_latency_ms}"
+        )
+        return report
 
     def resolve_token_selections(
         self,
@@ -687,105 +891,12 @@ Yêu cầu dịch CHỈ câu cần dịch sang tiếng Việt và trả về JSO
         sentence_number: Optional[int] = None,
     ) -> Dict[str, str]:
         """Resolves LLM selections against occurrence-level, server-owned candidates."""
-        if not isinstance(selections, list):
-            selections = []
-
-        token_by_key = {
-            f"t{index + 1}": token
-            for index, token in enumerate(tokens)
-        }
-        candidate_map = {}
-        for token_key, candidates in token_candidates.items():
-            token = token_by_key.get(token_key)
-            for candidate in candidates:
-                candidate_id = str(candidate.get("candidate_id", "")).strip()
-                candidate_token_id = str(candidate.get("token_id", "")).strip()
-                meaning = str(candidate.get("meaning", "")).strip()
-                if (
-                    token is not None
-                    and candidate_token_id == token.token_id
-                    and candidate_id
-                    and meaning
-                ):
-                    candidate_map[(token_key, candidate_id)] = meaning
-
-        # Return both token_id and surface aliases for existing downstream consumers.
-        # token_id is authoritative, while surface keeps Bunsetsu/API compatibility.
-        resolved: Dict[str, str] = {}
-        for token_key, candidates in token_candidates.items():
-            token = token_by_key.get(token_key)
-            if token is None or len(candidates) != 1:
-                continue
-            candidate = candidates[0]
-            candidate_token_id = str(candidate.get("token_id", "")).strip()
-            meaning = str(candidate.get("meaning", "")).strip()
-            if candidate_token_id != token.token_id or not meaning:
-                continue
-            resolved[token.token_id] = meaning
-            resolved.setdefault(token.surface, meaning)
-
-        for selection in selections:
-            if not isinstance(selection, dict):
-                continue
-
-            selected_sentence = selection.get("sentence_number")
-            if sentence_number is not None and selected_sentence is not None:
-                try:
-                    if int(selected_sentence) != int(sentence_number):
-                        logger.warning(
-                            f"[Token Selection Reject] reason=sentence_number_mismatch "
-                            f"selected_sentence={selected_sentence!r} expected={sentence_number!r}"
-                        )
-                        continue
-                except (TypeError, ValueError):
-                    logger.warning(
-                        f"[Token Selection Reject] reason=invalid_sentence_number "
-                        f"selected_sentence={selected_sentence!r} expected={sentence_number!r}"
-                    )
-                    continue
-
-            token_key = str(selection.get("token_key", "")).strip()
-            candidate_id = str(selection.get("candidate_id", "")).strip()
-            token = token_by_key.get(token_key)
-            if token is None:
-                logger.warning(
-                    f"[Token Selection Reject] reason=unknown_token_key token_key={token_key!r} "
-                    f"candidate_id={candidate_id!r}"
-                )
-                continue
-
-            selected_token = str(selection.get("token", "")).strip()
-            if selected_token and selected_token != token.surface:
-                logger.warning(
-                    f"[Token Selection Reject] reason=token_surface_mismatch token_key={token_key!r} "
-                    f"selected_token={selected_token!r} expected={token.surface!r} "
-                    f"candidate_id={candidate_id!r}"
-                )
-                continue
-
-            meaning = candidate_map.get((token_key, candidate_id))
-            if not meaning:
-                candidates_for_token = token_candidates.get(token_key, [])
-                known_candidate_ids = [str(c.get("candidate_id", "")) for c in candidates_for_token]
-                if candidate_id not in known_candidate_ids:
-                    reason = "unknown_candidate"
-                else:
-                    candidate_entry = next(
-                        (c for c in candidates_for_token if str(c.get("candidate_id", "")) == candidate_id),
-                        None,
-                    )
-                    reason = "candidate_token_id_mismatch" if candidate_entry and str(candidate_entry.get("token_id", "")) != token.token_id else "missing_meaning"
-                logger.warning(
-                    f"[Token Selection Reject] reason={reason} token_key={token_key!r} "
-                    f"candidate_id={candidate_id!r} token_id={token.token_id!r}"
-                )
-                continue
-
-
-            resolved[token.token_id] = meaning
-            resolved[token.surface] = meaning
-
-        return resolved
+        return self.resolve_token_selections_detailed(
+            selections=selections,
+            token_candidates=token_candidates,
+            tokens=tokens,
+            sentence_number=sentence_number,
+        ).legacy_meanings
 
     def _parse_oov_candidates(self, items: List[Dict], oov_tokens: List[TokenModel], text: str) -> List[OovCandidate]:
         """Parses learned OOV candidates from LLM output."""

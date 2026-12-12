@@ -66,6 +66,10 @@ class TestMediaInspector(unittest.TestCase):
         self.assertEqual(v_type, VideoType.PODCAST_TALKSHOW)
         self.assertTrue(cfg["vad_filter"])
 
+    @unittest.skipUnless(
+        os.environ.get("RAKUSHU_RUN_LIVE_TESTS") == "1",
+        "Live Whisper model test; set RAKUSHU_RUN_LIVE_TESTS=1",
+    )
     def test_05_full_inspection_on_japanese_sample(self):
         """Runs full end-to-end inspection on sample media with whisper model."""
         if not os.path.exists(self.sample_media):

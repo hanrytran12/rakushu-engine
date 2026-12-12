@@ -12,6 +12,9 @@ class TestHierarchicalMatching(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         staging_db = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "jmdict_1000_staging.db"))
+        ginza_ref_db = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "ginza_reference.db"))
+        if not os.path.exists(staging_db) or not os.path.exists(ginza_ref_db):
+            raise unittest.SkipTest("Local SQLite knowledge DBs not found; skipping DB-backed tests")
         cls.ks = KnowledgeService(db_path=staging_db)
         cls.ginza_ref = GinzaReferenceService()
 

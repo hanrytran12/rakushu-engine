@@ -121,6 +121,7 @@ class SentenceSubtitle:
     knowledge_units: List[Any] = field(default_factory=list)
     oov_candidates: List[OovCandidate] = field(default_factory=list)
     bunsetsu_phrases: List[BunsetsuPhrase] = field(default_factory=list)
+    candidate_resolutions: List[Any] = field(default_factory=list)
 
     def to_dict(self):
         return {
@@ -132,6 +133,9 @@ class SentenceSubtitle:
             "knowledge_units": [u.to_dict() if hasattr(u, "to_dict") else u for u in self.knowledge_units],
             "oov_candidates": [o.to_dict() for o in self.oov_candidates],
             "bunsetsu_phrases": [p.to_dict() for p in self.bunsetsu_phrases],
+            "candidate_resolutions": [
+                r.to_dict() if hasattr(r, "to_dict") else r for r in self.candidate_resolutions
+            ],
         }
 
 
